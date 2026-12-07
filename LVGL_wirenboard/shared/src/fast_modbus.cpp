@@ -6,12 +6,31 @@
 #include <algorithm>
 #include <cstring>
 
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
+#include "esp_timer.h"
+#endif
+
 namespace panel {
 namespace {
 } // namespace
 
 FastModbusEngine::FastModbusEngine(ButtonModel& model, uint8_t server_id)
     : model_(model), server_id_(server_id) {}
+
+size_t FastModbusEngine::queue_depth() const {
+    std::lock_guard lock(mutex_);
+    return queue_.size();
+}
+
+bool FastModbusEngine::in_flight_active() const {
+    std::lock_guard lock(mutex_);
+    return in_flight_valid_;
+}
+
+size_t FastModbusEngine::subscription_count() const {
+    std::lock_guard lock(mutex_);
+    return sub_count_;
+}
 
 std::vector<uint8_t> FastModbusEngine::build_restart_event_frame() const {
     std::vector<uint8_t> pdu{kFastModbusBroadcastAddr, kFuncVendor, kSubRestart, server_id_};
@@ -116,12 +135,18 @@ void FastModbusEngine::try_enqueue(const SubKey& key, const uint8_t data_len, co
     }
     for (const auto& q : queue_) {
         if (q.type == key.type && q.id == key.addr && event_value_equals(q, data_len, data)) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+            fast_modbus_diag_note_dedup_skip();
+#endif
             return;
         }
     }
     if (in_flight_valid_) {
         for (const auto& f : in_flight_) {
             if (f.type == key.type && f.id == key.addr && event_value_equals(f, data_len, data)) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+                fast_modbus_diag_note_dedup_skip();
+#endif
                 return;
             }
         }
@@ -132,6 +157,9 @@ void FastModbusEngine::try_enqueue(const SubKey& key, const uint8_t data_len, co
     ev.data_len = data_len;
     ev.priority = priority;
     std::memcpy(ev.data, data, data_len);
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
+    ev.enqueue_us = static_cast<int64_t>(esp_timer_get_time());
+#endif
     queue_.push_back(ev);
 }
 
@@ -221,6 +249,12 @@ std::optional<std::vector<uint8_t>> FastModbusEngine::handle_poll(const uint8_t*
         }
     } else if (!queue_.empty()) {
         send_now.push_back(queue_.front());
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
+        if (queue_.front().enqueue_us != 0) {
+            const int64_t dwell = esp_timer_get_time() - queue_.front().enqueue_us;
+            fast_modbus_diag_record_queue_dwell(dwell);
+        }
+#endif
         queue_.erase(queue_.begin());
         packet_flag_ ^= 1;
         in_flight_ = send_now;

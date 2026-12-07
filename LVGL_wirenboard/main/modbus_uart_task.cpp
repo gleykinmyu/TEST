@@ -3,6 +3,7 @@
 #include "app_config.h"
 #include "board_driver.hpp"
 #include "fast_modbus.h"
+#include "latency_diag.hpp"
 #include "modbus_map.h"
 #include "modbus_register_server.h"
 #include "modbus_hooks.h"
@@ -38,6 +39,18 @@ void notify_discrete_for_button(const size_t index) {
 void on_enabled_changed(const size_t index) {
     notify_discrete_for_button(index);
 }
+
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+void note_fast_engine_after_poll() {
+    if (g_fast == nullptr) {
+        return;
+    }
+    const size_t depth =
+        g_fast->queue_depth() + (g_fast->in_flight_active() ? static_cast<size_t>(1) : 0);
+    latency_diag::note_fast_queue_depth(depth);
+    latency_diag::note_fast_retries(g_fast->retry_count());
+}
+#endif
 
 constexpr uint16_t kFlagCrcOk = 1u << 0;
 constexpr uint16_t kFlagException = 1u << 1;
@@ -103,6 +116,35 @@ void parse_regs_from_frame(const uint8_t* frame, size_t len, uint16_t& start, ui
 }
 #endif
 
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+void record_fc_timing(const uint8_t func, const int64_t delta_us) {
+    switch (func) {
+    case 0x02:
+        latency_diag::record_us(latency_diag::Metric::Fc02, delta_us);
+        break;
+    case 0x04:
+        latency_diag::record_us(latency_diag::Metric::Fc04, delta_us);
+        break;
+    case 0x06:
+        latency_diag::record_us(latency_diag::Metric::Fc06, delta_us);
+        break;
+    case 0x10:
+        latency_diag::record_us(latency_diag::Metric::Fc16, delta_us);
+        break;
+    default:
+        break;
+    }
+}
+
+void record_fast_sub_timing(const uint8_t sub, const int64_t delta_us) {
+    if (sub == panel::FastModbusEngine::kSubPoll) {
+        latency_diag::record_us(latency_diag::Metric::Fast46Poll, delta_us);
+    } else if (sub == panel::FastModbusEngine::kSubEventConfig) {
+        latency_diag::record_us(latency_diag::Metric::Fast46Config, delta_us);
+    }
+}
+#endif
+
 bool process_frame_core(const uint8_t* frame, size_t frame_len, int* tx_bytes) {
     if (tx_bytes != nullptr) {
         *tx_bytes = 0;
@@ -110,17 +152,36 @@ bool process_frame_core(const uint8_t* frame, size_t frame_len, int* tx_bytes) {
     if (frame_len < 4) {
         return false;
     }
+
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    const int64_t proc_start_us = esp_timer_get_time();
+#endif
+
     if (frame[1] == panel::FastModbusEngine::kFuncVendor &&
         (frame[0] == panel::kFastModbusBroadcastAddr || frame[0] == app_config::kModbusSlaveId)) {
+        const uint8_t sub = frame_len >= 3 ? frame[2] : 0;
         if (g_fast != nullptr) {
             if (auto rsp = g_fast->handle_frame(frame[0], frame, frame_len)) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+                record_fast_sub_timing(sub, esp_timer_get_time() - proc_start_us);
+                if (sub == panel::FastModbusEngine::kSubPoll) {
+                    note_fast_engine_after_poll();
+                }
+                const int64_t tx_start_us = esp_timer_get_time();
+#endif
                 const int n = board::uart_write(rsp->data(), static_cast<int>(rsp->size()));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+                latency_diag::record_us(latency_diag::Metric::TxWrite, esp_timer_get_time() - tx_start_us);
+#endif
                 if (tx_bytes != nullptr) {
                     *tx_bytes = n;
                 }
                 return n > 0;
             }
         }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        record_fast_sub_timing(sub, esp_timer_get_time() - proc_start_us);
+#endif
         if (frame[0] == panel::kFastModbusBroadcastAddr) {
             return false;
         }
@@ -145,19 +206,36 @@ bool process_frame_core(const uint8_t* frame, size_t frame_len, int* tx_bytes) {
             ui_trace::note_modbus_fc06_color(static_cast<uint8_t>(btn), req->write_single_value);
         }
 #endif
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        record_fc_timing(req->function, esp_timer_get_time() - proc_start_us);
+        const int64_t tx_start_us = esp_timer_get_time();
+#endif
         const int n = board::uart_write(out.data(), static_cast<int>(out.size()));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::record_us(latency_diag::Metric::TxWrite, esp_timer_get_time() - tx_start_us);
+#endif
         if (tx_bytes != nullptr) {
             *tx_bytes = n;
         }
         return n > 0;
     }
     if (res == panel::ModbusProcessResult::Exception && !out.empty()) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        record_fc_timing(req->function, esp_timer_get_time() - proc_start_us);
+        const int64_t tx_start_us = esp_timer_get_time();
+#endif
         const int n = board::uart_write(out.data(), static_cast<int>(out.size()));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::record_us(latency_diag::Metric::TxWrite, esp_timer_get_time() - tx_start_us);
+#endif
         if (tx_bytes != nullptr) {
             *tx_bytes = n;
         }
         return n > 0;
     }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    record_fc_timing(req->function, esp_timer_get_time() - proc_start_us);
+#endif
     return false;
 }
 
@@ -228,7 +306,7 @@ void handle_complete_frame(const uint8_t* frame, size_t frame_len, int64_t rx_en
 
     uint16_t flags = kFlagCrcOk;
     uint32_t rx_to_tx = 0;
-  if (res == panel::ModbusProcessResult::Exception) {
+    if (res == panel::ModbusProcessResult::Exception) {
         flags |= kFlagException;
     }
     if (!out.empty()) {
@@ -245,44 +323,81 @@ void handle_complete_frame(const uint8_t* frame, size_t frame_len, int64_t rx_en
 }
 #endif
 
+void process_rx_bytes(std::vector<uint8_t>& acc, const uint8_t* data, size_t len) {
+    int64_t frame_start_us = 0;
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    if (acc.empty() && len > 0) {
+        frame_start_us = esp_timer_get_time();
+    } else if (!acc.empty()) {
+        frame_start_us = 0; // continue existing frame; start marked when acc was empty before this batch
+    }
+#endif
+
+    for (size_t i = 0; i < len; ++i) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        if (acc.empty()) {
+            frame_start_us = esp_timer_get_time();
+        }
+#endif
+        acc.push_back(data[i]);
+        size_t need = complete_frame_len(acc);
+        if (need != 0 && acc.size() >= need && !panel::modbus_verify_crc(acc.data(), need)) {
+            need = 0;
+        }
+        if (need == 0 || acc.size() < need) {
+            if (need == 0 && acc.size() > 8) {
+                acc.erase(acc.begin());
+            }
+            continue;
+        }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        if (frame_start_us != 0) {
+            latency_diag::record_us(latency_diag::Metric::FrameToComplete,
+                                    esp_timer_get_time() - frame_start_us);
+        }
+#endif
+#if APP_RS485_DIAG_ENABLED
+        const int64_t rx_end_us = diag_now_us();
+        handle_complete_frame(acc.data(), need, rx_end_us);
+#else
+        if (panel::modbus_verify_crc(acc.data(), need)) {
+            process_frame_core(acc.data(), need, nullptr);
+        }
+#endif
+        acc.erase(acc.begin(), acc.begin() + static_cast<std::ptrdiff_t>(need));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        frame_start_us = 0;
+#endif
+    }
+
+    if (acc.size() > 256) {
+#if APP_RS485_DIAG_ENABLED
+        rs485_diag::inc_acc_overflow();
+        rs485_diag::push_discard(rs485_diag::DiscardReason::AccOverflow, diag_tick_ms(), 0, 0,
+                                 static_cast<uint16_t>(acc.size()));
+#endif
+        acc.clear();
+    }
+}
+
 void uart_task(void*) {
     std::vector<uint8_t> acc;
     acc.reserve(256);
     uint8_t chunk[128];
     for (;;) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        board::uart_consume_events();
+#endif
+        const int64_t read_start_us = esp_timer_get_time();
         const int n = board::uart_read(chunk, sizeof(chunk), 50);
-        if (n > 0) {
-            for (int i = 0; i < n; ++i) {
-                acc.push_back(chunk[i]);
-                size_t need = complete_frame_len(acc);
-                if (need != 0 && acc.size() >= need &&
-                    !panel::modbus_verify_crc(acc.data(), need)) {
-                    need = 0;
-                }
-                if (need == 0 || acc.size() < need) {
-                    if (need == 0 && acc.size() > 8) {
-                        acc.erase(acc.begin());
-                    }
-                    continue;
-                }
-#if APP_RS485_DIAG_ENABLED
-                const int64_t rx_end_us = diag_now_us();
-                handle_complete_frame(acc.data(), need, rx_end_us);
-#else
-                if (panel::modbus_verify_crc(acc.data(), need)) {
-                    process_frame_core(acc.data(), need, nullptr);
-                }
-#endif
-                acc.erase(acc.begin(), acc.begin() + static_cast<std::ptrdiff_t>(need));
-            }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::record_us(latency_diag::Metric::UartRead, esp_timer_get_time() - read_start_us);
+        if (n <= 0) {
+            latency_diag::inc_uart_read_zero_waits_50ms();
         }
-        if (acc.size() > 256) {
-#if APP_RS485_DIAG_ENABLED
-            rs485_diag::inc_acc_overflow();
-            rs485_diag::push_discard(rs485_diag::DiscardReason::AccOverflow, diag_tick_ms(), 0, 0,
-                                     static_cast<uint16_t>(acc.size()));
 #endif
-            acc.clear();
+        if (n > 0) {
+            process_rx_bytes(acc, chunk, static_cast<size_t>(n));
         }
         vTaskDelay(pdMS_TO_TICKS(1));
     }
@@ -312,13 +427,34 @@ void start(panel::ButtonModel& model) {
 }
 
 void notify_button_press(size_t index, uint16_t counter) {
-    if (g_fast != nullptr) {
-        g_fast->notify_press_counter_event(index, counter);
+    if (g_fast == nullptr) {
+        return;
     }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    const int64_t t0 = esp_timer_get_time();
+#endif
+    g_fast->notify_press_counter_event(index, counter);
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    latency_diag::record_us(latency_diag::Metric::FastNotify, esp_timer_get_time() - t0);
+    const size_t depth =
+        g_fast->queue_depth() + (g_fast->in_flight_active() ? static_cast<size_t>(1) : 0);
+    latency_diag::note_fast_queue_depth(depth);
+#endif
 }
 
 void notify_discrete_input(size_t index) {
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    const int64_t t0 = esp_timer_get_time();
+#endif
     notify_discrete_for_button(index);
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    latency_diag::record_us(latency_diag::Metric::FastNotify, esp_timer_get_time() - t0);
+    if (g_fast != nullptr) {
+        const size_t depth =
+            g_fast->queue_depth() + (g_fast->in_flight_active() ? static_cast<size_t>(1) : 0);
+        latency_diag::note_fast_queue_depth(depth);
+    }
+#endif
 }
 
 } // namespace modbus_task

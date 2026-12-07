@@ -1,6 +1,7 @@
 #include "board_driver.hpp"
 
 #include "app_config.h"
+#include "latency_diag.hpp"
 #include "rs485_diag.hpp"
 
 #include "driver/gpio.h"
@@ -33,6 +34,45 @@ static esp_lcd_touch_handle_t s_touch_handle = nullptr;
 
 static QueueHandle_t s_uart_queue = nullptr;
 
+static void uart_note_hw_error(const uart_event_type_t type) {
+    switch (type) {
+    case UART_FIFO_OVF:
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::inc_uart_hw_fifo_ovf();
+#endif
+        if (app_config::kRs485DiagEnabled) {
+            rs485_diag::inc_uart_fifo_ovf();
+        }
+        break;
+    case UART_BUFFER_FULL:
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::inc_uart_buffer_full();
+#endif
+        if (app_config::kRs485DiagEnabled) {
+            rs485_diag::inc_uart_buffer_full();
+        }
+        break;
+    case UART_FRAME_ERR:
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::inc_uart_frame_err();
+#endif
+        if (app_config::kRs485DiagEnabled) {
+            rs485_diag::inc_uart_frame_err();
+        }
+        break;
+    case UART_PARITY_ERR:
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        latency_diag::inc_uart_parity_err();
+#endif
+        if (app_config::kRs485DiagEnabled) {
+            rs485_diag::inc_uart_parity_err();
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 esp_err_t uart_rs485_init() {
     const uart_config_t cfg = {
         .baud_rate = static_cast<int>(app_config::kUartBaud),
@@ -60,26 +100,13 @@ esp_err_t uart_rs485_init() {
 }
 
 void uart_consume_events() {
-    if (s_uart_queue == nullptr || !app_config::kRs485DiagEnabled) {
+    if (s_uart_queue == nullptr) {
         return;
     }
     uart_event_t event{};
     while (xQueueReceive(s_uart_queue, &event, 0) == pdTRUE) {
-        switch (event.type) {
-        case UART_FIFO_OVF:
-            rs485_diag::inc_uart_fifo_ovf();
-            break;
-        case UART_BUFFER_FULL:
-            rs485_diag::inc_uart_buffer_full();
-            break;
-        case UART_FRAME_ERR:
-            rs485_diag::inc_uart_frame_err();
-            break;
-        case UART_PARITY_ERR:
-            rs485_diag::inc_uart_parity_err();
-            break;
-        default:
-            break;
+        if (event.type != UART_DATA) {
+            uart_note_hw_error(event.type);
         }
     }
 }
