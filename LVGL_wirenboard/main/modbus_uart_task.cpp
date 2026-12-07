@@ -16,11 +16,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
-#include "driver/uart.h"
-
-#include <algorithm>
-#endif
 
 #if APP_RS485_DIAG_ENABLED
 #endif
@@ -409,29 +404,13 @@ void uart_task_poll(void*) {
     }
 }
 
-#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
-/// Drop UART_DATA markers from the driver queue; payload is read via uart_read_bytes.
-static void uart_purge_event_queue() {
-    uart_event_t ev{};
-    while (board::uart_wait_event(&ev, 0)) {
-        if (ev.type != UART_DATA) {
-            board::uart_drain_hw_errors(ev);
-            if (ev.type == UART_FIFO_OVF || ev.type == UART_BUFFER_FULL) {
-                uint8_t discard[256];
-                while (board::uart_read_available(discard, sizeof(discard)) > 0) {
-                }
-            }
-        }
-    }
-}
-
-/// Variant B: same path as production poll, but 5 ms read timeout and no vTaskDelay(1).
+#if defined(APP_MODBUS_UART_FAST_POLL) && APP_MODBUS_UART_FAST_POLL
+/// Variant B/D UART leg: poll with 5 ms read timeout, no vTaskDelay(1). Do not touch UART event queue.
 void uart_task_fast_poll(void*) {
     std::vector<uint8_t> acc;
     acc.reserve(256);
     uint8_t chunk[128];
     for (;;) {
-        uart_purge_event_queue();
         const int64_t read_start_us = esp_timer_get_time();
         const int n = board::uart_read(chunk, sizeof(chunk), 5);
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
@@ -467,7 +446,7 @@ void start(panel::ButtonModel& model) {
     const auto restart = fast.build_restart_event_frame();
     board::uart_write(restart.data(), static_cast<int>(restart.size()));
 
-#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+#if defined(APP_MODBUS_UART_FAST_POLL) && APP_MODBUS_UART_FAST_POLL
     xTaskCreatePinnedToCore(uart_task_fast_poll, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
 #else
     xTaskCreatePinnedToCore(uart_task_poll, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
