@@ -18,6 +18,8 @@
 
 #if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
 #include "driver/uart.h"
+
+#include <algorithm>
 #endif
 
 #if APP_RS485_DIAG_ENABLED
@@ -412,23 +414,42 @@ void uart_task_event(void*) {
     std::vector<uint8_t> acc;
     acc.reserve(256);
     uint8_t chunk[256];
+    board::uart_flush_rx();
     for (;;) {
         uart_event_t ev{};
         if (!board::uart_wait_event(&ev, portMAX_DELAY)) {
             continue;
         }
         if (ev.type == UART_DATA) {
-            const int n = board::uart_read_available(chunk, sizeof(chunk));
-            if (n > 0) {
-                const int64_t read_start_us = esp_timer_get_time();
-                process_rx_bytes(acc, chunk, static_cast<size_t>(n));
+            for (;;) {
+                const size_t pending = board::uart_rx_buffered_len();
+                if (pending == 0) {
+                    break;
+                }
+                const size_t want =
+                    std::min(pending, static_cast<size_t>(sizeof(chunk)));
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                latency_diag::record_us(latency_diag::Metric::UartRead,
-                                        esp_timer_get_time() - read_start_us);
+                const int64_t read_start_us = esp_timer_get_time();
 #endif
+                const int n = board::uart_read_available(chunk, static_cast<int>(want));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+                if (n > 0) {
+                    latency_diag::record_us(latency_diag::Metric::UartRead,
+                                            esp_timer_get_time() - read_start_us);
+                }
+#endif
+                if (n <= 0) {
+                    break;
+                }
+                process_rx_bytes(acc, chunk, static_cast<size_t>(n));
             }
         } else {
             board::uart_drain_hw_errors(ev);
+            if (ev.type == UART_FIFO_OVF || ev.type == UART_BUFFER_FULL) {
+                uint8_t discard[256];
+                while (board::uart_read_available(discard, sizeof(discard)) > 0) {
+                }
+            }
         }
     }
 }

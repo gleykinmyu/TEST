@@ -18,7 +18,9 @@ void uart_consume_events();
 bool uart_wait_event(uart_event_t* ev, TickType_t wait);
 void uart_drain_hw_errors(const uart_event_t& ev);
 int uart_read_available(uint8_t* buf, int max_len);
+size_t uart_rx_buffered_len();
 void uart_configure_rx_tuning();
+void uart_flush_rx();
 #endif
 
 esp_err_t display_init();

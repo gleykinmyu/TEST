@@ -102,6 +102,10 @@ esp_err_t uart_rs485_init() {
 }
 
 void uart_consume_events() {
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+    // modbus_uart_task owns UART_DATA; dequeuing here drops events without reading RX.
+    return;
+#endif
     if (s_uart_queue == nullptr) {
         return;
     }
@@ -109,6 +113,10 @@ void uart_consume_events() {
     while (xQueueReceive(s_uart_queue, &event, 0) == pdTRUE) {
         if (event.type != UART_DATA) {
             uart_note_hw_error(event.type);
+        } else {
+            uint8_t discard[256];
+            while (uart_read_available(discard, sizeof(discard)) > 0) {
+            }
         }
     }
 }
@@ -129,11 +137,23 @@ int uart_read_available(uint8_t* buf, const int max_len) {
     return ::uart_read_bytes(app_config::kUartPort, buf, max_len, 0);
 }
 
+size_t uart_rx_buffered_len() {
+    size_t len = 0;
+    if (::uart_get_buffered_data_len(app_config::kUartPort, &len) != ESP_OK) {
+        return 0;
+    }
+    return len;
+}
+
+void uart_flush_rx() {
+    (void)::uart_flush_input(app_config::kUartPort);
+}
+
 void uart_configure_rx_tuning() {
-    const uint32_t t35_us = app_config::kModbusT35Us(app_config::kUartBaud);
-    const uint8_t rx_timeout = static_cast<uint8_t>(
-        std::max<uint32_t>(1u, (t35_us * app_config::kUartBaud + 999999u) / 1000000u));
-    (void)uart_set_rx_timeout(app_config::kUartPort, rx_timeout);
+    // Modbus RTU frames are short; default FIFO full thresh (~120 B) never fires.
+    // Fire UART_DATA on small bursts and after ~T3.5 (38 char times @ 8N2).
+    (void)uart_set_rx_full_threshold(app_config::kUartPort, 8);
+    (void)uart_set_rx_timeout(app_config::kUartPort, 38);
 }
 #endif
 
