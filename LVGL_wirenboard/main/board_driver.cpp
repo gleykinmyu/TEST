@@ -115,7 +115,7 @@ void uart_consume_events() {
             uart_note_hw_error(event.type);
         } else {
             uint8_t discard[256];
-            while (uart_read_available(discard, sizeof(discard)) > 0) {
+            while (uart_read(discard, sizeof(discard), 0) > 0) {
             }
         }
     }

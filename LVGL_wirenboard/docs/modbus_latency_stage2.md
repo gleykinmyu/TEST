@@ -19,7 +19,7 @@ RS-485 **T3.5** reference: `app_config::kModbusT35Us(baud)` (8N2, 11 bit-times p
 ## Variants
 
 - **A** (`APP_LATENCY_DIAG=1`): periodic `latency` tag summary every 5 s in `lvgl_ui_task`.
-- **B** (`APP_MODBUS_UART_EVENT=1`): blocking `xQueueReceive` on UART events, no 1 ms poll delay; `rx_full_threshold=8`, `rx_timeout≈T3.5`. Do not call `uart_consume_events()` in event mode (drops `UART_DATA` without read).
+- **B** (`APP_MODBUS_UART_EVENT=1`): same `uart_read_bytes` path as A, **5 ms** timeout (not 50), **no** `vTaskDelay(1)`; UART event queue only for HW error / purge (no `rx_threshold` tuning).
 - **C** (`APP_LVGL_NOTIFY_SYNC=1`): `xTaskNotifyGive` on `ButtonModel` generation bump; UI task coalesces `sync_from_model` until generation caught up.
 - **D**: B + C together (lab only).
 

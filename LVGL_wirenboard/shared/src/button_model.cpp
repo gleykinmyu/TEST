@@ -6,6 +6,10 @@
 #include <cstring>
 #include <random>
 
+#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
+extern "C" void ui_sync_notify_generation_changed();
+#endif
+
 namespace panel {
 
 ButtonModel::ButtonModel() {
@@ -24,7 +28,6 @@ ButtonModel::ButtonModel() {
 void ButtonModel::bump_ui_generation() {
     ui_generation_.fetch_add(1, std::memory_order_release);
 #if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
-    extern void ui_sync_notify_generation_changed();
     ui_sync_notify_generation_changed();
 #endif
 }

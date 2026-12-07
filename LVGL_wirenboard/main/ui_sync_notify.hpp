@@ -6,7 +6,7 @@
 #if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
 
 void ui_sync_notify_register_task(TaskHandle_t task);
-void ui_sync_notify_generation_changed();
+extern "C" void ui_sync_notify_generation_changed();
 
 #else
 

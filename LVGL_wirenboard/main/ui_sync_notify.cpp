@@ -10,7 +10,7 @@ void ui_sync_notify_register_task(const TaskHandle_t task) {
     s_lvgl_ui_task = task;
 }
 
-void ui_sync_notify_generation_changed() {
+extern "C" void ui_sync_notify_generation_changed() {
     if (s_lvgl_ui_task != nullptr) {
         xTaskNotifyGive(s_lvgl_ui_task);
     }
