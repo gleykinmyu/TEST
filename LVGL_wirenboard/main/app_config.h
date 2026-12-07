@@ -6,8 +6,19 @@
 namespace app_config {
 
 inline constexpr uint8_t kModbusSlaveId = 17;
-inline constexpr uint32_t kUartBaud = 9600;
-// Bench second pass: inline constexpr uint32_t kUartBaud = 115200;
+
+/// RS-485 line speed (compile-time). Override per env: `build_flags = -DAPP_RS485_BAUD=<rate>`.
+/// Supported values: 9600, 38400, 115200 (8N2).
+#ifndef APP_RS485_BAUD
+#define APP_RS485_BAUD 115200
+#endif
+inline constexpr uint32_t kUartBaud = APP_RS485_BAUD;
+
+/// Modbus RTU T3.5 (3.5 character times) in µs @ 8N2 (11 bits/char). For docs / WB tuning only.
+inline constexpr uint32_t kModbusT35Us(uint32_t baud) {
+    return (38500000u + baud - 1u) / baud;
+}
+
 inline constexpr uart_word_length_t kUartDataBits = UART_DATA_8_BITS;
 inline constexpr uart_parity_t kUartParity = UART_PARITY_DISABLE;
 inline constexpr uart_stop_bits_t kUartStopBits = UART_STOP_BITS_2;

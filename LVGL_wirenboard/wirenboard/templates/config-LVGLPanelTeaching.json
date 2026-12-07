@@ -6,7 +6,7 @@
     "id": "lvgl-panel",
     "max_read_registers": 32,
     "response_timeout_ms": 1000,
-    "guard_interval_us": 4000,
+    "guard_interval_us": 350,
     "protocol": "modbus",
     "max_reg_hole": 0,
     "channels": [

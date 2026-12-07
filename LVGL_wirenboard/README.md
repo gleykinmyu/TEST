@@ -25,8 +25,12 @@ From Waveshare `02_RS485_Test` (external UART → transceiver):
 | TX | 16 |
 | RX | 15 |
 | UART | UART1 |
-| Line | 9600 8N2 |
+| Line | `APP_RS485_BAUD` from `main/app_config.h` or env `build_flags` (8N2). Production env **`esp32s3_lcd7_cache64`**: **115200**. Legacy **`esp32s3_lcd7`**: **9600** via `-DAPP_RS485_BAUD=9600`. |
 | Slave ID | 17 (`main/app_config.h`) |
+
+Override baud in `platformio.ini`, e.g. `build_flags = -DAPP_RS485_BAUD=38400` (supported: 9600, 38400, 115200).
+
+**Wiren Board port:** 115200 8N2, slave 17; set `guard_interval_us` in the device template to about **350** @ 115200, **4000** @ 9600, **1050** @ 38400 (T3.5 @ 8N2). See `docs/modbus_rtu_baud.md`.
 
 ## Register map (PDU, 0-based)
 
@@ -68,7 +72,7 @@ Open the repo root **`LVGL_wirenboard/`** in the IDE (`platformio.ini`, `CMakeLi
 2. Build / flash:
 
 ```bash
-pio run -t upload          # build + flash
+pio run -t upload          # default env esp32s3_lcd7_cache64 (RS-485 115200)
 pio device monitor         # serial log (115200)
 ```
 
@@ -157,7 +161,7 @@ TX: 11 04 00 00 00 09 + CRC
 
 ### Pass 1 — 9600, slave 17
 
-1. Flash firmware (`kUartBaud = 9600`, `kModbusSlaveId = 17`), connect RS-485 A/B and GND. Skip USB monitor during UI checks unless diag is enabled.
+1. Flash firmware with `pio run -e esp32s3_lcd7` (or any env with `build_flags = -DAPP_RS485_BAUD=9600`), `kModbusSlaveId = 17`; match WB port to 9600 and `guard_interval_us` ≈ 4000. Connect RS-485 A/B and GND. Skip USB monitor during UI checks unless diag is enabled.
 2. `wb-mqtt-serial` or modbus-cli: FC04 read 0..8 — map version `1`, BootId stable until reboot, counters `0`.
 3. **Label scenario:** FC16 write label `TEST` on button 1 (partial or full FC16 @ reg 32). On panel confirm text becomes `OK` or `Кнопка` per template step; diag log shows `FC16` then correlated `LVGL label applied`.
 4. FC02 `qty=1` @ input_1 and `qty=6` @ input_0 — bits set only while an **enabled** button is held; with `enabled_1=0` (FC06 holding reg 0 = 0) input_1 stays `0` even when pressed.
@@ -166,7 +170,7 @@ TX: 11 04 00 00 00 09 + CRC
 
 ### Pass 2 — 115200
 
-1. Rebuild with `kUartBaud = 115200` (comment swap in `app_config.h`; see commented line).
+1. Rebuild with `pio run -e esp32s3_lcd7_cache64` (default production: `APP_RS485_BAUD=115200`); WB `guard_interval_us` ≈ 350.
 2. Repeat FC04/FC16/FC02 spot checks; confirm SUMMARY counters stay low.
 3. **Fast Modbus** after RTU at 115200: enable `press_counter_*` events; confirm `0x0F` restart at boot, poll `0xFD/0x46/0x10` while tapping UI. Diag logs minimal records on vendor `0x46` frames (no logging inside `modbus_uart` loop).
 
@@ -180,6 +184,7 @@ TX: 11 04 00 00 00 09 + CRC
 |-------|--------|
 | Vendor `09_lvgl_v9_demo` (`pio run -e vendor_lvgl9` in `.vendor/…/09_lvgl_v9_demo`) | **pass** |
 | `pio run` (hardware, `esp32s3_lcd7`) | **pass** → `.pio/build/esp32s3_lcd7/firmware.bin` |
+| `pio run -e esp32s3_lcd7_cache64` (RS-485 115200, line 64) | **pass** |
 | `pio run -e esp32s3_lcd7_stub` | **pass** |
 | `ctest --test-dir shared/build --output-on-failure` | **pass** (1/1 `panel_tests`) |
 | Standalone `idf.py` / Espressif Tools Installer | not installed; PIO `framework-espidf` 5.5 used |
