@@ -154,9 +154,9 @@ esp_err_t display_init() {
     }
 
 #if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-    ESP_ERROR_CHECK(display_diag::install_rgb_panel_hooks(panel_handle));
+    // повторный register_event_callbacks заменяет on_frame_buf_complete адаптера.
     display_diag::attach_lvgl_display(disp);
-    ESP_LOGI(TAG, "display diag: RGB vsync + LV_EVENT_REFR_READY hooks");
+    ESP_LOGI(TAG, "display diag: LV_EVENT_REFR_READY hook");
 #endif
 
     ESP_LOGI(TAG, "Waveshare RGB LCD + esp_lv_adapter ready PCLK=%d Hz bounce_px=%d",

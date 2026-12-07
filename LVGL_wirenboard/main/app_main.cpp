@@ -33,27 +33,21 @@ static ui::DebugOverlay g_debug_overlay;
 
 #if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
     (!defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH)
-static void local_color_bench_tick(panel::ButtonModel& model) {
+/** Runs under esp_lv_adapter_lock so sync_from_model reaches LVGL immediately. */
+static bool local_color_bench_tick_locked(panel::ButtonModel& model, ui::LvglButtonView& view) {
     static int64_t last_us = 0;
     static uint8_t next_color = 0;
     const int64_t now = esp_timer_get_time();
     if (now - last_us < 4 * 1000 * 1000) {
-        return;
+        return false;
     }
     last_us = now;
     next_color = static_cast<uint8_t>((next_color + 1) % panel::kPaletteCount);
     ui_trace::note_local_color_write(0, next_color);
     (void)model.set_color(0, next_color);
+    return view.sync_from_model();
 }
 #endif
-
-static void display_lock(const int timeout_ms) {
-#if BSP_STUB
-    bsp_display_lock(timeout_ms == 0 ? 0U : static_cast<uint32_t>(timeout_ms));
-#else
-    (void)esp_lv_adapter_lock(timeout_ms);
-#endif
-}
 
 static bool display_try_lock(const int timeout_ms) {
 #if BSP_STUB
@@ -72,7 +66,19 @@ static void display_unlock() {
 }
 
 static void lvgl_ui_task(void*) {
-    display_lock(0);
+#if BSP_STUB
+    // lvgl_port_lock(0) waits forever. Do not pass -1: it overflows pdMS_TO_TICKS.
+    const bool locked = bsp_display_lock(0);
+#else
+    // esp_lv_adapter_lock(-1) waits forever; 0 returns immediately.
+    const bool locked = display_try_lock(-1);
+#endif
+    if (!locked) {
+        ESP_LOGE(TAG, "lvgl_ui_task: display lock failed before UI create");
+        vTaskDelete(nullptr);
+        return;
+    }
+
     lv_obj_t* scr = lv_screen_active();
     g_comm.create(scr);
     g_view.create(scr);
@@ -91,9 +97,6 @@ static void lvgl_ui_task(void*) {
 
     for (;;) {
 #if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-#if !defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH
-        local_color_bench_tick(g_model);
-#endif
         display_diag::log_stats_slow();
 #endif
 #if !BSP_STUB
@@ -102,8 +105,12 @@ static void lvgl_ui_task(void*) {
         if (display_try_lock(100)) {
             const int64_t now_us = esp_timer_get_time();
             bool activity = false;
+#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
+    (!defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH)
+            activity = local_color_bench_tick_locked(g_model, g_view);
+#endif
             if (now_us - last_comm_sync_us >= kCommSyncMinUs) {
-                activity = g_comm.sync_state();
+                activity = g_comm.sync_state() || activity;
                 last_comm_sync_us = now_us;
             }
 
