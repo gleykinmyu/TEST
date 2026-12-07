@@ -16,6 +16,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+#include "driver/uart.h"
+#endif
+
 #if APP_RS485_DIAG_ENABLED
 #endif
 

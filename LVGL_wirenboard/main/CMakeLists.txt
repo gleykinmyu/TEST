@@ -17,6 +17,7 @@ idf_component_register(
         ui_debug_overlay.cpp
         display_diag.cpp
         latency_diag.cpp
+        ui_sync_notify.cpp
     INCLUDE_DIRS
         .
     REQUIRES

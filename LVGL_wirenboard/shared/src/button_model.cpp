@@ -23,6 +23,10 @@ ButtonModel::ButtonModel() {
 
 void ButtonModel::bump_ui_generation() {
     ui_generation_.fetch_add(1, std::memory_order_release);
+#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
+    extern void ui_sync_notify_generation_changed();
+    ui_sync_notify_generation_changed();
+#endif
 }
 
 void ButtonModel::mark_ui_dirty() {
