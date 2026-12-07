@@ -1,6 +1,9 @@
 #pragma once
 
+#include "driver/uart.h"
 #include "esp_err.h"
+
+#include "freertos/FreeRTOS.h"
 
 namespace board {
 
@@ -10,6 +13,13 @@ int uart_write(const uint8_t* buf, int len);
 
 /// Drain UART1 event queue; bump RS-485 diagnostic hardware counters when diag enabled.
 void uart_consume_events();
+
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+bool uart_wait_event(uart_event_t* ev, TickType_t wait);
+void uart_drain_hw_errors(const uart_event_t& ev);
+int uart_read_available(uint8_t* buf, int max_len);
+void uart_configure_rx_tuning();
+#endif
 
 esp_err_t display_init();
 

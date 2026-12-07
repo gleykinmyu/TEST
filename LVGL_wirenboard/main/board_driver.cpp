@@ -4,6 +4,8 @@
 #include "latency_diag.hpp"
 #include "rs485_diag.hpp"
 
+#include <algorithm>
+
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_check.h"
@@ -110,6 +112,30 @@ void uart_consume_events() {
         }
     }
 }
+
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+bool uart_wait_event(uart_event_t* ev, const TickType_t wait) {
+    if (s_uart_queue == nullptr || ev == nullptr) {
+        return false;
+    }
+    return xQueueReceive(s_uart_queue, ev, wait) == pdTRUE;
+}
+
+void uart_drain_hw_errors(const uart_event_t& event) {
+    uart_note_hw_error(event.type);
+}
+
+int uart_read_available(uint8_t* buf, const int max_len) {
+    return ::uart_read_bytes(app_config::kUartPort, buf, max_len, 0);
+}
+
+void uart_configure_rx_tuning() {
+    const uint32_t t35_us = app_config::kModbusT35Us(app_config::kUartBaud);
+    const uint8_t rx_timeout = static_cast<uint8_t>(
+        std::max<uint32_t>(1u, (t35_us * app_config::kUartBaud + 999999u) / 1000000u));
+    (void)uart_set_rx_timeout(app_config::kUartPort, rx_timeout);
+}
+#endif
 
 int uart_read(uint8_t* buf, const int max_len, const int timeout_ms) {
     return ::uart_read_bytes(app_config::kUartPort, buf, max_len, pdMS_TO_TICKS(timeout_ms));

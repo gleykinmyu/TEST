@@ -380,7 +380,7 @@ void process_rx_bytes(std::vector<uint8_t>& acc, const uint8_t* data, size_t len
     }
 }
 
-void uart_task(void*) {
+void uart_task_poll(void*) {
     std::vector<uint8_t> acc;
     acc.reserve(256);
     uint8_t chunk[128];
@@ -403,6 +403,33 @@ void uart_task(void*) {
     }
 }
 
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+void uart_task_event(void*) {
+    std::vector<uint8_t> acc;
+    acc.reserve(256);
+    uint8_t chunk[256];
+    for (;;) {
+        uart_event_t ev{};
+        if (!board::uart_wait_event(&ev, portMAX_DELAY)) {
+            continue;
+        }
+        if (ev.type == UART_DATA) {
+            const int n = board::uart_read_available(chunk, sizeof(chunk));
+            if (n > 0) {
+                const int64_t read_start_us = esp_timer_get_time();
+                process_rx_bytes(acc, chunk, static_cast<size_t>(n));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+                latency_diag::record_us(latency_diag::Metric::UartRead,
+                                        esp_timer_get_time() - read_start_us);
+#endif
+            }
+        } else {
+            board::uart_drain_hw_errors(ev);
+        }
+    }
+}
+#endif
+
 } // namespace
 
 namespace modbus_task {
@@ -423,7 +450,12 @@ void start(panel::ButtonModel& model) {
     const auto restart = fast.build_restart_event_frame();
     board::uart_write(restart.data(), static_cast<int>(restart.size()));
 
-    xTaskCreatePinnedToCore(uart_task, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+    board::uart_configure_rx_tuning();
+    xTaskCreatePinnedToCore(uart_task_event, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
+#else
+    xTaskCreatePinnedToCore(uart_task_poll, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
+#endif
 }
 
 void notify_button_press(size_t index, uint16_t counter) {
