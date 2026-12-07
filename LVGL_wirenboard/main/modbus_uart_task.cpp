@@ -410,47 +410,51 @@ void uart_task_poll(void*) {
 }
 
 #if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+void uart_drain_hw_buffer(std::vector<uint8_t>& acc, uint8_t* chunk, const size_t chunk_size) {
+    for (;;) {
+        const size_t pending = board::uart_rx_buffered_len();
+        const size_t want =
+            std::min(pending > 0 ? pending : chunk_size, chunk_size);
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        const int64_t read_start_us = esp_timer_get_time();
+#endif
+        const int n = board::uart_read_available(chunk, static_cast<int>(want));
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+        if (n > 0) {
+            latency_diag::record_us(latency_diag::Metric::UartRead,
+                                    esp_timer_get_time() - read_start_us);
+        }
+#endif
+        if (n <= 0) {
+            break;
+        }
+        process_rx_bytes(acc, chunk, static_cast<size_t>(n));
+    }
+}
+
 void uart_task_event(void*) {
     std::vector<uint8_t> acc;
     acc.reserve(256);
     uint8_t chunk[256];
-    board::uart_flush_rx();
+    constexpr TickType_t kEventWaitTicks = pdMS_TO_TICKS(5);
+
     for (;;) {
         uart_event_t ev{};
-        if (!board::uart_wait_event(&ev, portMAX_DELAY)) {
-            continue;
+        const bool woke = board::uart_wait_event(&ev, kEventWaitTicks);
+        if (woke) {
+            do {
+                if (ev.type != UART_DATA) {
+                    board::uart_drain_hw_errors(ev);
+                }
+                if (ev.type == UART_FIFO_OVF || ev.type == UART_BUFFER_FULL) {
+                    uint8_t discard[256];
+                    while (board::uart_read_available(discard, sizeof(discard)) > 0) {
+                    }
+                }
+            } while (board::uart_wait_event(&ev, 0));
         }
-        if (ev.type == UART_DATA) {
-            for (;;) {
-                const size_t pending = board::uart_rx_buffered_len();
-                if (pending == 0) {
-                    break;
-                }
-                const size_t want =
-                    std::min(pending, static_cast<size_t>(sizeof(chunk)));
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                const int64_t read_start_us = esp_timer_get_time();
-#endif
-                const int n = board::uart_read_available(chunk, static_cast<int>(want));
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                if (n > 0) {
-                    latency_diag::record_us(latency_diag::Metric::UartRead,
-                                            esp_timer_get_time() - read_start_us);
-                }
-#endif
-                if (n <= 0) {
-                    break;
-                }
-                process_rx_bytes(acc, chunk, static_cast<size_t>(n));
-            }
-        } else {
-            board::uart_drain_hw_errors(ev);
-            if (ev.type == UART_FIFO_OVF || ev.type == UART_BUFFER_FULL) {
-                uint8_t discard[256];
-                while (board::uart_read_available(discard, sizeof(discard)) > 0) {
-                }
-            }
-        }
+        // Event wakeup or 5 ms timeout: always sweep HW RX (covers missed UART_DATA).
+        uart_drain_hw_buffer(acc, chunk, sizeof(chunk));
     }
 }
 #endif

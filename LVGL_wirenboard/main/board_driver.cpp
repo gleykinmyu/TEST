@@ -150,9 +150,8 @@ void uart_flush_rx() {
 }
 
 void uart_configure_rx_tuning() {
-    // Modbus RTU frames are short; default FIFO full thresh (~120 B) never fires.
-    // Fire UART_DATA on small bursts and after ~T3.5 (38 char times @ 8N2).
-    (void)uart_set_rx_full_threshold(app_config::kUartPort, 8);
+    // Short RTU frames: wake on first byte; gap timeout ~T3.5 (38 char times @ 8N2).
+    (void)uart_set_rx_full_threshold(app_config::kUartPort, 1);
     (void)uart_set_rx_timeout(app_config::kUartPort, 38);
 }
 #endif
