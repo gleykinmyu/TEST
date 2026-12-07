@@ -1,0 +1,9 @@
+dependencies:
+  idf:
+    version: ">=5.5,<5.6"
+  lvgl/lvgl:
+    version: "^9.2"
+    public: true
+  espressif/esp_lvgl_adapter:
+    version: "^0.5.2"
+    public: true

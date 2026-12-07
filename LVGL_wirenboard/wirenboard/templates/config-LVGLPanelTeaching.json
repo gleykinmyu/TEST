@@ -1,0 +1,373 @@
+{
+  "device_type": "LVGLPanelTeaching",
+  "title": "LVGLPanelTeaching",
+  "device": {
+    "name": "LVGL Panel",
+    "id": "lvgl-panel",
+    "max_read_registers": 32,
+    "response_timeout_ms": 1000,
+    "guard_interval_us": 4000,
+    "protocol": "modbus",
+    "max_reg_hole": 0,
+    "channels": [
+      {
+        "name": "map_version",
+        "type": "value",
+        "reg_type": "input",
+        "address": 0,
+        "readonly": true,
+        "read_period_ms": 500,
+        "group": "g_diagnostics"
+      },
+      {
+        "name": "boot_id",
+        "type": "value",
+        "reg_type": "input",
+        "address": 1,
+        "format": "u32",
+        "word_order": "big_endian",
+        "readonly": true,
+        "group": "g_diagnostics"
+      },
+      {
+        "name": "press_counter_1",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 3,
+        "sporadic": true,
+        "group": "g_button_1"
+      },
+      {
+        "name": "press_counter_2",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 4,
+        "sporadic": true,
+        "group": "g_button_2"
+      },
+      {
+        "name": "press_counter_3",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 5,
+        "sporadic": true,
+        "group": "g_button_3"
+      },
+      {
+        "name": "press_counter_4",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 6,
+        "sporadic": true,
+        "group": "g_button_4"
+      },
+      {
+        "name": "press_counter_5",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 7,
+        "sporadic": true,
+        "group": "g_button_5"
+      },
+      {
+        "name": "press_counter_6",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 8,
+        "sporadic": true,
+        "group": "g_button_6"
+      },
+      {
+        "name": "enabled_1",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 0,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_1"
+      },
+      {
+        "name": "color_1",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 6,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_1"
+      },
+      {
+        "name": "label_1",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 32,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_1"
+      },
+      {
+        "name": "enabled_2",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 1,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_2"
+      },
+      {
+        "name": "enabled_3",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_3"
+      },
+      {
+        "name": "enabled_4",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 3,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_4"
+      },
+      {
+        "name": "enabled_5",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 4,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_5"
+      },
+      {
+        "name": "enabled_6",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 5,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_button_6"
+      },
+      {
+        "name": "color_2",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 7,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_2"
+      },
+      {
+        "name": "color_3",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 8,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_3"
+      },
+      {
+        "name": "color_4",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 9,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_4"
+      },
+      {
+        "name": "color_5",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 10,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_5"
+      },
+      {
+        "name": "color_6",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 11,
+        "min": 0,
+        "max": 7,
+        "group": "g_button_6"
+      },
+      {
+        "name": "label_2",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 64,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_2"
+      },
+      {
+        "name": "label_3",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 96,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_3"
+      },
+      {
+        "name": "label_4",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 128,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_4"
+      },
+      {
+        "name": "label_5",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 160,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_5"
+      },
+      {
+        "name": "label_6",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 192,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_button_6"
+      },
+      {
+        "name": "input_1",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 0,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_1"
+      },
+      {
+        "name": "input_2",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 1,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_2"
+      },
+      {
+        "name": "input_3",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 2,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_3"
+      },
+      {
+        "name": "input_4",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 3,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_4"
+      },
+      {
+        "name": "input_5",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 4,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_5"
+      },
+      {
+        "name": "input_6",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 5,
+        "readonly": true,
+        "sporadic": true,
+        "group": "g_button_6"
+      }
+    ],
+    "groups": [
+      {
+        "id": "g_button_1",
+        "title": "g_button_1",
+        "order": 1
+      },
+      {
+        "id": "g_button_2",
+        "title": "g_button_2",
+        "order": 2
+      },
+      {
+        "id": "g_button_3",
+        "title": "g_button_3",
+        "order": 3
+      },
+      {
+        "id": "g_button_4",
+        "title": "g_button_4",
+        "order": 4
+      },
+      {
+        "id": "g_button_5",
+        "title": "g_button_5",
+        "order": 5
+      },
+      {
+        "id": "g_button_6",
+        "title": "g_button_6",
+        "order": 6
+      },
+      {
+        "id": "g_diagnostics",
+        "title": "g_diagnostics",
+        "order": 7
+      }
+    ],
+    "translations": {
+      "ru": {
+        "g_button_1": "Кнопка 1",
+        "g_button_2": "Кнопка 2",
+        "g_button_3": "Кнопка 3",
+        "g_button_4": "Кнопка 4",
+        "g_button_5": "Кнопка 5",
+        "g_button_6": "Кнопка 6",
+        "g_diagnostics": "Диагностика"
+      },
+      "en": {
+        "g_button_1": "Button 1",
+        "g_button_2": "Button 2",
+        "g_button_3": "Button 3",
+        "g_button_4": "Button 4",
+        "g_button_5": "Button 5",
+        "g_button_6": "Button 6",
+        "g_diagnostics": "Diagnostics"
+      }
+    }
+  }
+}

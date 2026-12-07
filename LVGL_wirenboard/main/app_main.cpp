@@ -1,0 +1,137 @@
+#include "app_config.h"
+#include "board_driver.hpp"
+#include "lvgl_button_view.hpp"
+#include "lvgl_comm_indicator.hpp"
+#include "modbus_uart_task.hpp"
+#include "rs485_diag.hpp"
+#include "ui_debug_overlay.hpp"
+#include "ui_trace.hpp"
+
+#include "display_diag.hpp"
+#include "palette.h"
+
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include "button_model.h"
+
+#if BSP_STUB
+#include "bsp/esp-bsp.h"
+#else
+#include "esp_lv_adapter.h"
+#endif
+
+static const char* TAG = "app";
+static panel::ButtonModel g_model;
+static ui::LvglButtonView g_view(g_model);
+static ui::CommIndicator g_comm;
+#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
+static ui::DebugOverlay g_debug_overlay;
+#endif
+
+#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
+    (!defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH)
+static void local_color_bench_tick(panel::ButtonModel& model) {
+    static int64_t last_us = 0;
+    static uint8_t next_color = 0;
+    const int64_t now = esp_timer_get_time();
+    if (now - last_us < 4 * 1000 * 1000) {
+        return;
+    }
+    last_us = now;
+    next_color = static_cast<uint8_t>((next_color + 1) % panel::kPaletteCount);
+    ui_trace::note_local_color_write(0, next_color);
+    (void)model.set_color(0, next_color);
+}
+#endif
+
+static void display_lock(const int timeout_ms) {
+#if BSP_STUB
+    bsp_display_lock(timeout_ms == 0 ? 0U : static_cast<uint32_t>(timeout_ms));
+#else
+    (void)esp_lv_adapter_lock(timeout_ms);
+#endif
+}
+
+static bool display_try_lock(const int timeout_ms) {
+#if BSP_STUB
+    return bsp_display_lock(static_cast<uint32_t>(timeout_ms));
+#else
+    return esp_lv_adapter_lock(timeout_ms) == ESP_OK;
+#endif
+}
+
+static void display_unlock() {
+#if BSP_STUB
+    bsp_display_unlock();
+#else
+    esp_lv_adapter_unlock();
+#endif
+}
+
+static void lvgl_ui_task(void*) {
+    display_lock(0);
+    lv_obj_t* scr = lv_screen_active();
+    g_comm.create(scr);
+    g_view.create(scr);
+#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
+    g_debug_overlay.create(scr);
+    ui_trace::reset();
+#endif
+    display_unlock();
+#if !BSP_STUB
+    (void)esp_lv_adapter_report_activity();
+#endif
+
+    uint32_t last_ui_gen = g_model.ui_generation();
+    int64_t last_comm_sync_us = 0;
+    constexpr int64_t kCommSyncMinUs = 300 * 1000;
+
+    for (;;) {
+#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
+#if !defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH
+        local_color_bench_tick(g_model);
+#endif
+        display_diag::log_stats_slow();
+#endif
+#if !BSP_STUB
+        bool activity_after_unlock = false;
+#endif
+        if (display_try_lock(100)) {
+            const int64_t now_us = esp_timer_get_time();
+            bool activity = false;
+            if (now_us - last_comm_sync_us >= kCommSyncMinUs) {
+                activity = g_comm.sync_state();
+                last_comm_sync_us = now_us;
+            }
+
+            const uint32_t gen = g_model.ui_generation();
+            if (gen != last_ui_gen) {
+                activity = g_view.sync_from_model() || activity;
+                last_ui_gen = gen;
+            }
+#if !BSP_STUB
+            activity_after_unlock = activity;
+#endif
+            display_unlock();
+        } else if (app_config::kRs485DiagEnabled) {
+            rs485_diag::inc_lvgl_lock_timeout();
+        }
+#if !BSP_STUB
+        if (activity_after_unlock) {
+            (void)esp_lv_adapter_report_activity();
+        }
+#endif
+        vTaskDelay(pdMS_TO_TICKS(app_config::kLvglSyncIntervalMs));
+    }
+}
+
+extern "C" void app_main(void) {
+    ESP_LOGI(TAG, "LVGL Wiren Board teaching panel");
+    ESP_ERROR_CHECK(board::display_init());
+    ESP_ERROR_CHECK(board::uart_rs485_init());
+    modbus_task::start(g_model);
+    xTaskCreatePinnedToCore(lvgl_ui_task, "lvgl_ui", 8192, nullptr, 4, nullptr, 1);
+}

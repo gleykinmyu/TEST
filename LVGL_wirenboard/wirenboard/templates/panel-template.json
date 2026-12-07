@@ -1,0 +1,135 @@
+{
+  "device_type": "LVGLPanelTeaching",
+  "device": {
+    "name": "LVGL Panel",
+    "id": "lvgl-panel",
+    "max_read_registers": 0,
+    "response_timeout_ms": 1000,
+    "guard_interval_us": 2000,
+    "slaves": [
+      {
+        "address": 17,
+        "name": "panel",
+        "groups": [
+          {
+            "title": "counters",
+            "match": "^press_counter_",
+            "id_suffix": "press_counter",
+            "read": {
+              "function": 4,
+              "starting_address": 3,
+              "quantity": 6
+            }
+          },
+          {
+            "title": "meta",
+            "match": "^(map_version|boot_id)",
+            "read": {
+              "function": 4,
+              "starting_address": 0,
+              "quantity": 3
+            }
+          }
+        ],
+        "channels": [
+          {
+            "name": "map_version",
+            "type": "value",
+            "reg_type": "input",
+            "address": 0,
+            "readonly": true
+          },
+          {
+            "name": "boot_id",
+            "type": "value",
+            "reg_type": "input",
+            "address": 1,
+            "format": "u32",
+            "word_order": "big_endian",
+            "readonly": true
+          },
+          {
+            "name": "press_counter_1",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 3,
+            "sporadic": true
+          },
+          {
+            "name": "press_counter_2",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 4,
+            "sporadic": true
+          },
+          {
+            "name": "press_counter_3",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 5,
+            "sporadic": true
+          },
+          {
+            "name": "press_counter_4",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 6,
+            "sporadic": true
+          },
+          {
+            "name": "press_counter_5",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 7,
+            "sporadic": true
+          },
+          {
+            "name": "press_counter_6",
+            "type": "value",
+            "reg_type": "press_counter",
+            "address": 8,
+            "sporadic": true
+          },
+          {
+            "name": "enabled_1",
+            "type": "switch",
+            "reg_type": "holding",
+            "address": 0
+          },
+          {
+            "name": "color_1",
+            "type": "value",
+            "reg_type": "holding",
+            "address": 6,
+            "min": 0,
+            "max": 7
+          },
+          {
+            "name": "label_1",
+            "type": "text",
+            "reg_type": "holding_multi",
+            "address": 32,
+            "format": "string",
+            "string_data_size": 32,
+            "word_order": "big_endian"
+          },
+          { "name": "enabled_2", "type": "switch", "reg_type": "holding", "address": 1 },
+          { "name": "enabled_3", "type": "switch", "reg_type": "holding", "address": 2 },
+          { "name": "enabled_4", "type": "switch", "reg_type": "holding", "address": 3 },
+          { "name": "enabled_5", "type": "switch", "reg_type": "holding", "address": 4 },
+          { "name": "enabled_6", "type": "switch", "reg_type": "holding", "address": 5 },
+          { "name": "color_2", "type": "value", "reg_type": "holding", "address": 7, "min": 0, "max": 7 },
+          { "name": "color_3", "type": "value", "reg_type": "holding", "address": 8, "min": 0, "max": 7 },
+          { "name": "color_4", "type": "value", "reg_type": "holding", "address": 9, "min": 0, "max": 7 },
+          { "name": "color_5", "type": "value", "reg_type": "holding", "address": 10, "min": 0, "max": 7 },
+          { "name": "color_6", "type": "value", "reg_type": "holding", "address": 11, "min": 0, "max": 7 },
+          { "name": "label_2", "type": "text", "reg_type": "holding_multi", "address": 64, "format": "string", "string_data_size": 32, "word_order": "big_endian" },
+          { "name": "label_3", "type": "text", "reg_type": "holding_multi", "address": 96, "format": "string", "string_data_size": 32, "word_order": "big_endian" },
+          { "name": "label_4", "type": "text", "reg_type": "holding_multi", "address": 128, "format": "string", "string_data_size": 32, "word_order": "big_endian" },
+          { "name": "label_5", "type": "text", "reg_type": "holding_multi", "address": 160, "format": "string", "string_data_size": 32, "word_order": "big_endian" },
+          { "name": "label_6", "type": "text", "reg_type": "holding_multi", "address": 192, "format": "string", "string_data_size": 32, "word_order": "big_endian" }
+        ]
+      }
+    ]
+  }
+}

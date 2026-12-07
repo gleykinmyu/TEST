@@ -1,0 +1,2 @@
+# Optional stats for display jitter bench (diag envs only).
+CONFIG_ESP_LVGL_ADAPTER_ENABLE_FPS_STATS=y
