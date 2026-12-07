@@ -7,7 +7,8 @@
 #include <cstring>
 
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
-#include "esp_timer.h"
+extern "C" void panel_fast_modbus_latency_dedup_skip() __attribute__((weak));
+extern "C" void panel_fast_modbus_latency_dedup_skip() {}
 #endif
 
 namespace panel {
@@ -135,8 +136,8 @@ void FastModbusEngine::try_enqueue(const SubKey& key, const uint8_t data_len, co
     }
     for (const auto& q : queue_) {
         if (q.type == key.type && q.id == key.addr && event_value_equals(q, data_len, data)) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-            fast_modbus_diag_note_dedup_skip();
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
+            panel_fast_modbus_latency_dedup_skip();
 #endif
             return;
         }
@@ -144,8 +145,8 @@ void FastModbusEngine::try_enqueue(const SubKey& key, const uint8_t data_len, co
     if (in_flight_valid_) {
         for (const auto& f : in_flight_) {
             if (f.type == key.type && f.id == key.addr && event_value_equals(f, data_len, data)) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                fast_modbus_diag_note_dedup_skip();
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
+                panel_fast_modbus_latency_dedup_skip();
 #endif
                 return;
             }
@@ -157,9 +158,6 @@ void FastModbusEngine::try_enqueue(const SubKey& key, const uint8_t data_len, co
     ev.data_len = data_len;
     ev.priority = priority;
     std::memcpy(ev.data, data, data_len);
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
-    ev.enqueue_us = static_cast<int64_t>(esp_timer_get_time());
-#endif
     queue_.push_back(ev);
 }
 
@@ -249,12 +247,6 @@ std::optional<std::vector<uint8_t>> FastModbusEngine::handle_poll(const uint8_t*
         }
     } else if (!queue_.empty()) {
         send_now.push_back(queue_.front());
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG && !defined(WB_MASTER_ACTIVITY_TEST)
-        if (queue_.front().enqueue_us != 0) {
-            const int64_t dwell = esp_timer_get_time() - queue_.front().enqueue_us;
-            fast_modbus_diag_record_queue_dwell(dwell);
-        }
-#endif
         queue_.erase(queue_.begin());
         packet_flag_ ^= 1;
         in_flight_ = send_now;

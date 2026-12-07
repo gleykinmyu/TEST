@@ -59,9 +59,6 @@ private:
         uint8_t data_len = 0;
         uint8_t data[8]{};
         uint8_t priority = 1;
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-        int64_t enqueue_us = 0;
-#endif
     };
 
     struct SubKey {
@@ -98,10 +95,5 @@ private:
 
     mutable std::mutex mutex_;
 };
-
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-void fast_modbus_diag_note_dedup_skip();
-void fast_modbus_diag_record_queue_dwell(int64_t dwell_us);
-#endif
 
 } // namespace panel

@@ -69,6 +69,7 @@ static void display_unlock() {
 #endif
 }
 
+#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
 static void sync_ui_generation_locked(uint32_t& last_synced_gen) {
     for (;;) {
         const uint32_t gen = g_model.ui_generation();
@@ -86,6 +87,7 @@ static void sync_ui_generation_locked(uint32_t& last_synced_gen) {
         last_synced_gen = gen;
     }
 }
+#endif // APP_LVGL_NOTIFY_SYNC
 
 static void lvgl_ui_task(void*) {
 #if BSP_STUB

@@ -229,22 +229,10 @@ void log_summary_if_due() {
 
 } // namespace latency_diag
 
-#else
-
-namespace latency_diag {
-void inc_fast_dedup_skip() {}
-} // namespace latency_diag
-
-#endif
+#endif // APP_LATENCY_DIAG
 
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-namespace panel {
-void fast_modbus_diag_note_dedup_skip() {
+extern "C" void panel_fast_modbus_latency_dedup_skip() {
     latency_diag::inc_fast_dedup_skip();
 }
-
-void fast_modbus_diag_record_queue_dwell(const int64_t dwell_us) {
-    latency_diag::record_us(latency_diag::Metric::FastQueueDwell, dwell_us);
-}
-} // namespace panel
 #endif

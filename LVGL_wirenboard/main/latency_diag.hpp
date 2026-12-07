@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
