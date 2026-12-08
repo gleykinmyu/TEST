@@ -96,5 +96,79 @@ int run_fast_modbus_tests() {
     rsp = fm2.handle_frame(panel::kFastModbusBroadcastAddr, poll_frame().data(), poll_frame().size());
     assert(rsp.has_value());
 
+    // --- handle_pdu vs handle_frame (0x18) ---
+    panel::FastModbusEngine fm_pdu(model, 17);
+    const auto cfg_adu = cfg_frame(17, cfg_blocks);
+    uint8_t pdu_out[64];
+    const auto pdu_rsp =
+        fm_pdu.handle_pdu(17, 17, cfg_adu.data() + 1, cfg_adu.size() - 3, pdu_out, sizeof(pdu_out));
+    const auto adu_rsp = fm_pdu.handle_frame(17, cfg_adu.data(), cfg_adu.size());
+    assert(pdu_rsp.has_value() && adu_rsp.has_value());
+    assert(pdu_rsp->address == (*adu_rsp)[0]);
+    assert(pdu_rsp->pdu_len == adu_rsp->size() - 3);
+    assert(std::memcmp(pdu_out, adu_rsp->data() + 1, pdu_rsp->pdu_len) == 0);
+    assert(pdu_out[0] == panel::FastModbusEngine::kFuncVendor);
+    assert(pdu_out[1] == panel::FastModbusEngine::kSubEventConfig);
+
+    assert(!fm_pdu.handle_pdu(17, 17, cfg_adu.data() + 1, cfg_adu.size() - 3, pdu_out, 2));
+
+    assert(!fm_pdu.handle_pdu(17, 17, nullptr, 1, pdu_out, sizeof(pdu_out)));
+    assert(!fm_pdu.handle_pdu(17, 17, cfg_adu.data() + 1, 0, pdu_out, sizeof(pdu_out)));
+
+    const uint8_t bad_sub[] = {panel::FastModbusEngine::kFuncVendor, 0x99, 0x00};
+    assert(!fm_pdu.handle_pdu(17, 17, bad_sub, sizeof(bad_sub), pdu_out, sizeof(pdu_out)));
+
+    // 0x10 poll + 0x12 no-events: response address 0xFD (H3 wire-up)
+    panel::FastModbusEngine fm_poll(model, 17);
+    const auto poll = poll_frame();
+    const auto poll_pdu_rsp = fm_poll.handle_pdu(panel::kFastModbusBroadcastAddr,
+                                                 panel::kFastModbusBroadcastAddr, poll.data() + 1,
+                                                 poll.size() - 3, pdu_out, sizeof(pdu_out));
+    assert(poll_pdu_rsp.has_value());
+    assert(poll_pdu_rsp->address == panel::kFastModbusBroadcastAddr);
+    assert(pdu_out[1] == panel::FastModbusEngine::kRspAck);
+
+    std::vector<uint8_t> big_pdu(248, 0);
+    big_pdu[0] = panel::FastModbusEngine::kFuncVendor;
+    big_pdu[1] = panel::FastModbusEngine::kSubEventConfig;
+    assert(!fm_pdu.handle_pdu(17, 17, big_pdu.data(), big_pdu.size(), pdu_out, sizeof(pdu_out)));
+
+    // --- fast_modbus_fc46_unicast (esp-modbus 0x46 handler logic) ---
+    panel::FastModbusEngine fm_uc(model, 17);
+    panel::FastModbusEngine fm_uc_ref(model, 17);
+    const uint8_t* cfg_pdu = cfg_adu.data() + 1;
+    const size_t cfg_pdu_len = cfg_adu.size() - 3;
+    uint8_t uc_out[250];
+    auto uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 17, cfg_pdu, cfg_pdu_len, uc_out,
+                                              sizeof(uc_out));
+    const auto uc_ref = fm_uc_ref.handle_frame(17, cfg_adu.data(), cfg_adu.size());
+    assert(uc.processed && uc.exception == 0);
+    assert(uc_ref.has_value());
+    assert(uc.pdu_len == uc_ref->size() - 3);
+    assert(std::memcmp(uc_out, uc_ref->data() + 1, uc.pdu_len) == 0);
+    assert(uc_out[0] == panel::FastModbusEngine::kFuncVendor);
+    assert(uc_out[1] == panel::FastModbusEngine::kSubEventConfig);
+
+    const auto poll_uc = poll_frame();
+    uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 17, poll_uc.data() + 1, poll_uc.size() - 3,
+                                         uc_out, sizeof(uc_out));
+    assert(!uc.processed && uc.exception == panel::kFc46ExIllegalFunction);
+
+    std::vector<uint8_t> wrong_fc(cfg_pdu, cfg_pdu + cfg_pdu_len);
+    wrong_fc[0] = 0x03;
+    uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 17, wrong_fc.data(), wrong_fc.size(), uc_out,
+                                         sizeof(uc_out));
+    assert(!uc.processed && uc.exception == panel::kFc46ExIllegalDataValue);
+
+    uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 17, cfg_pdu, 2, uc_out, sizeof(uc_out));
+    assert(!uc.processed && uc.exception == panel::kFc46ExIllegalDataValue);
+
+    uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 0, cfg_pdu, cfg_pdu_len, uc_out,
+                                         sizeof(uc_out));
+    assert(!uc.processed && uc.exception == 0 && uc.pdu_len == 0);
+
+    uc = panel::fast_modbus_fc46_unicast(fm_uc, 17, 17, cfg_pdu, cfg_pdu_len, uc_out, 2);
+    assert(!uc.processed && uc.exception == panel::kFc46ExIllegalDataValue);
+
     return 0;
 }

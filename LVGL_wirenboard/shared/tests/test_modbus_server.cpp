@@ -31,5 +31,34 @@ int run_modbus_server_tests() {
     const auto ok = srv.process(slave, req, out, ex);
     assert(ok == panel::ModbusProcessResult::Handled);
     assert(model.snapshot(0).color_index == 2);
+
+    req.function = 0x03;
+    req.start_reg = panel::holding_color_reg(0);
+    req.quantity = 1;
+    req.write_single_value = 0;
+    out.clear();
+    assert(srv.process(slave, req, out, ex) == panel::ModbusProcessResult::Handled);
+    assert(out.size() >= 5);
+    assert(out[1] == 0x03);
+
+    req.function = 0x10;
+    req.start_reg = panel::holding_label_reg(0, 0);
+    req.quantity = 1;
+    req.write_values = {0x0041};
+    out.clear();
+    assert(srv.process(slave, req, out, ex) == panel::ModbusProcessResult::Handled);
+
+    req.start_reg = panel::holding_color_reg(0);
+    assert(srv.process(slave, req, out, ex) == panel::ModbusProcessResult::Exception);
+    assert(ex == 0x02);
+
+    req.function = 0x03;
+    req.start_reg = 0;
+    req.quantity = 0;
+    req.write_values.clear();
+    assert(srv.process(slave, req, out, ex) == panel::ModbusProcessResult::Exception);
+    assert(out.size() >= 3);
+    assert(out[2] == 0x02);
+
     return 0;
 }

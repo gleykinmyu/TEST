@@ -2,7 +2,7 @@
 
 #include "app_config.h"
 #include "latency_diag.hpp"
-#include "modbus_uart_task.hpp"
+#include "modbus_notify.hpp"
 #include "palette.h"
 #include "ui_trace.hpp"
 
@@ -55,12 +55,12 @@ void LvglButtonView::on_button_press_state(lv_event_t* e) {
     if (code == LV_EVENT_PRESSED) {
         self->model_.on_pressed(idx);
         latency_diag::touch_notify_begin();
-        modbus_task::notify_discrete_input(idx);
+        modbus_notify::notify_discrete_input(idx);
         latency_diag::touch_notify_end();
     } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
         self->model_.on_released(idx);
         latency_diag::touch_notify_begin();
-        modbus_task::notify_discrete_input(idx);
+        modbus_notify::notify_discrete_input(idx);
         latency_diag::touch_notify_end();
     }
 }
@@ -72,7 +72,7 @@ void LvglButtonView::on_button_clicked(lv_event_t* e) {
     if (self->model_.on_click(idx)) {
         const uint16_t counter = self->model_.snapshot(idx).click_count;
         latency_diag::touch_notify_begin();
-        modbus_task::notify_button_press(idx, counter);
+        modbus_notify::notify_button_press(idx, counter);
         latency_diag::touch_notify_end();
     }
 }

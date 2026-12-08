@@ -274,6 +274,41 @@ std::optional<std::vector<uint8_t>> FastModbusEngine::handle_event_config(
     return build_event_config_response(frame_slave, frame + 4, cfg_len);
 }
 
+std::optional<FastModbusEngine::PduResponse> FastModbusEngine::handle_pdu(
+    const uint8_t frame_slave, const uint8_t request_address, const uint8_t* pdu,
+    const size_t pdu_len, uint8_t* out, const size_t out_cap) {
+    if (pdu == nullptr || out == nullptr || pdu_len == 0 || out_cap == 0) {
+        return std::nullopt;
+    }
+    if (pdu_len > 247) {
+        return std::nullopt;
+    }
+    const size_t adu_len = pdu_len + 3;
+    uint8_t adu[250];
+    if (adu_len > sizeof(adu)) {
+        return std::nullopt;
+    }
+    adu[0] = request_address;
+    std::memcpy(adu + 1, pdu, pdu_len);
+    const uint16_t crc = modbus_crc16(adu, 1 + pdu_len);
+    adu[1 + pdu_len] = static_cast<uint8_t>(crc & 0xFF);
+    adu[2 + pdu_len] = static_cast<uint8_t>(crc >> 8);
+
+    const auto rsp = handle_frame(frame_slave, adu, adu_len);
+    if (!rsp.has_value() || rsp->size() < 4) {
+        return std::nullopt;
+    }
+    if (!modbus_verify_crc(rsp->data(), rsp->size())) {
+        return std::nullopt;
+    }
+    const size_t rsp_pdu_len = rsp->size() - 3;
+    if (rsp_pdu_len > out_cap || rsp_pdu_len > 250) {
+        return std::nullopt;
+    }
+    std::memcpy(out, rsp->data() + 1, rsp_pdu_len);
+    return PduResponse{rsp->front(), rsp_pdu_len};
+}
+
 std::optional<std::vector<uint8_t>> FastModbusEngine::handle_frame(const uint8_t frame_slave,
                                                                    const uint8_t* frame,
                                                                    const size_t frame_len) {
@@ -301,6 +336,30 @@ std::optional<std::vector<uint8_t>> FastModbusEngine::handle_frame(const uint8_t
         return std::nullopt;
     }
     return std::nullopt;
+}
+
+Fc46UnicastResult fast_modbus_fc46_unicast(FastModbusEngine& engine, const uint8_t own_id,
+                                           const uint8_t request_address, const uint8_t* pdu,
+                                           const size_t pdu_len, uint8_t* out,
+                                           const size_t out_cap) {
+    if (request_address == 0) {
+        return Fc46UnicastResult{false, 0, 0};
+    }
+    if (pdu == nullptr || pdu_len < 3 || pdu[0] != FastModbusEngine::kFuncVendor) {
+        return Fc46UnicastResult{false, kFc46ExIllegalDataValue, 0};
+    }
+    if (pdu[1] != FastModbusEngine::kSubEventConfig) {
+        return Fc46UnicastResult{false, kFc46ExIllegalFunction, 0};
+    }
+    const auto rsp =
+        engine.handle_pdu(request_address, request_address, pdu, pdu_len, out, out_cap);
+    if (!rsp.has_value()) {
+        return Fc46UnicastResult{false, kFc46ExIllegalDataValue, 0};
+    }
+    if (rsp->address != own_id) {
+        return Fc46UnicastResult{false, kFc46ExSlaveDeviceFailure, 0};
+    }
+    return Fc46UnicastResult{true, 0, rsp->pdu_len};
 }
 
 } // namespace panel

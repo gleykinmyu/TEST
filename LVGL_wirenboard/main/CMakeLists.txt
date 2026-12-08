@@ -31,7 +31,11 @@ set(MAIN_REQUIRES
 )
 
 if(DEFINED APP_MODBUS_ESP_MODBUS AND NOT APP_MODBUS_ESP_MODBUS EQUAL 0)
-    list(APPEND MAIN_SRCS modbus_esp_slave.cpp)
+    if(DEFINED APP_MODBUS_ESP_MODBUS_WB AND NOT APP_MODBUS_ESP_MODBUS_WB EQUAL 0)
+        list(APPEND MAIN_SRCS modbus_esp_wb_slave.cpp)
+    else()
+        list(APPEND MAIN_SRCS modbus_esp_slave.cpp)
+    endif()
     if(DEFINED APP_MODBUS_ESP_MODBUS_WB AND NOT APP_MODBUS_ESP_MODBUS_WB EQUAL 0)
         list(APPEND MAIN_REQUIRES esp-modbus-wb)
     else()

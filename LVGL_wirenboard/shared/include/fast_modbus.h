@@ -26,6 +26,12 @@ public:
     static constexpr uint8_t kRspData = 0x11;
     static constexpr uint8_t kRspAck = 0x12;
 
+    /// Response PDU from handle_pdu (no slave address or CRC).
+    struct PduResponse {
+        uint8_t address = 0;
+        size_t pdu_len = 0;
+    };
+
     explicit FastModbusEngine(ButtonModel& model, uint8_t server_id);
 
     std::vector<uint8_t> build_restart_event_frame() const;
@@ -33,6 +39,13 @@ public:
     /// Broadcast 0xFD or unicast @p frame_slave + 0x46.
     std::optional<std::vector<uint8_t>> handle_frame(uint8_t frame_slave, const uint8_t* rtu_frame,
                                                      size_t frame_len);
+
+    /// Build RTU ADU from @p request_address + @p pdu, run handle_frame, verify CRC.
+    /// Writes response PDU only into @p out (max @p out_cap bytes).
+    /// @p frame_slave is the ADU address passed to handle_frame (unicast server id or 0xFD broadcast).
+    std::optional<PduResponse> handle_pdu(uint8_t frame_slave, uint8_t request_address,
+                                          const uint8_t* pdu, size_t pdu_len, uint8_t* out,
+                                          size_t out_cap);
 
     bool ack_bit() const { return packet_flag_ != 0; }
     uint8_t last_retry_count() const { return retry_count_; }
@@ -95,5 +108,23 @@ private:
 
     mutable std::mutex mutex_;
 };
+
+inline constexpr uint8_t kFc46ExIllegalFunction = 0x01;
+inline constexpr uint8_t kFc46ExIllegalDataValue = 0x03;
+inline constexpr uint8_t kFc46ExSlaveDeviceFailure = 0x04;
+
+/// Outcome of a unicast 0x46 request; @c exception is a Modbus exception code (0 = none).
+struct Fc46UnicastResult {
+    bool processed = false;
+    uint8_t exception = 0;
+    size_t pdu_len = 0;
+};
+
+/// Unicast 0x46 dispatch for a PDU (@p pdu[0] = 0x46, @p pdu[1] = sub-command).
+/// Broadcast (@p request_address == 0) is not processed. Only 0x18 is accepted.
+/// On success the response PDU is in @p out.
+Fc46UnicastResult fast_modbus_fc46_unicast(FastModbusEngine& engine, uint8_t own_id,
+                                           uint8_t request_address, const uint8_t* pdu,
+                                           size_t pdu_len, uint8_t* out, size_t out_cap);
 
 } // namespace panel
