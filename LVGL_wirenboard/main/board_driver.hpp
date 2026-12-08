@@ -21,6 +21,9 @@ int uart_read_available(uint8_t* buf, int max_len);
 size_t uart_rx_buffered_len();
 void uart_configure_rx_tuning();
 void uart_flush_rx();
+void uart_read_event_chunk(uint8_t* buf, size_t want, size_t* out_read);
+void uart_event_recover_rx();
+void uart_event_init_rx();
 #endif
 
 esp_err_t display_init();

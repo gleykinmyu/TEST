@@ -4,31 +4,44 @@ else()
     set(BSP_DISPLAY_DEPS waveshare_rgb_lcd_port)
 endif()
 
+set(MAIN_SRCS
+    app_main.cpp
+    board_driver.cpp
+    lvgl_button_view.cpp
+    lvgl_comm_indicator.cpp
+    status_line.cpp
+    modbus_uart_task.cpp
+    rs485_diag.cpp
+    ui_trace.cpp
+    ui_debug_overlay.cpp
+    display_diag.cpp
+    latency_diag.cpp
+    ui_sync_notify.cpp
+)
+
+set(MAIN_REQUIRES
+    panel_shared
+    panel_font
+    ${BSP_DISPLAY_DEPS}
+    driver
+    freertos
+    lvgl
+    esp_lcd
+    framebuffer_trace
+)
+
+if(DEFINED APP_MODBUS_ESP_MODBUS AND NOT APP_MODBUS_ESP_MODBUS EQUAL 0)
+    list(APPEND MAIN_SRCS modbus_esp_slave.cpp)
+    list(APPEND MAIN_REQUIRES latency_f_espmodbus)
+endif()
+
 idf_component_register(
     SRCS
-        app_main.cpp
-        board_driver.cpp
-        lvgl_button_view.cpp
-        lvgl_comm_indicator.cpp
-        status_line.cpp
-        modbus_uart_task.cpp
-        rs485_diag.cpp
-        ui_trace.cpp
-        ui_debug_overlay.cpp
-        display_diag.cpp
-        latency_diag.cpp
-        ui_sync_notify.cpp
+        ${MAIN_SRCS}
     INCLUDE_DIRS
         .
     REQUIRES
-        panel_shared
-        panel_font
-        ${BSP_DISPLAY_DEPS}
-        driver
-        freertos
-        lvgl
-        esp_lcd
-        framebuffer_trace
+        ${MAIN_REQUIRES}
 )
 
 if(BSP_STUB)
@@ -52,4 +65,7 @@ if(DEFINED APP_LVGL_NOTIFY_SYNC)
 endif()
 if(DEFINED APP_LCD_PCLK_HZ)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_LCD_PCLK_HZ=${APP_LCD_PCLK_HZ})
+endif()
+if(DEFINED APP_MODBUS_ESP_MODBUS AND NOT APP_MODBUS_ESP_MODBUS EQUAL 0)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_MODBUS_ESP_MODBUS=${APP_MODBUS_ESP_MODBUS})
 endif()

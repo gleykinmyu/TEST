@@ -85,9 +85,17 @@ esp_err_t uart_rs485_init() {
         .rx_flow_ctrl_thresh = 0,
         .source_clk = UART_SCLK_DEFAULT,
     };
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+    constexpr int kUartDriverRxBuf = 1024;
+    constexpr int kUartDriverTxBuf = 512;
+#else
+    constexpr int kUartDriverRxBuf = 512;
+    constexpr int kUartDriverTxBuf = 512;
+#endif
     ESP_RETURN_ON_ERROR(
-        uart_driver_install(app_config::kUartPort, 512, 512, 20, &s_uart_queue, 0), TAG,
-        "uart install");
+        uart_driver_install(app_config::kUartPort, kUartDriverRxBuf, kUartDriverTxBuf, 20,
+                            &s_uart_queue, 0),
+        TAG, "uart install");
     ESP_RETURN_ON_ERROR(uart_param_config(app_config::kUartPort, &cfg), TAG, "uart config");
     // uart_set_pin: (port, TX, RX, RTS, CTS) — matches Waveshare 02_RS485_Test (16/15), no DE pin.
     ESP_RETURN_ON_ERROR(
@@ -98,6 +106,10 @@ esp_err_t uart_rs485_init() {
              static_cast<int>(app_config::kUartPort),
              static_cast<unsigned long>(app_config::kUartBaud), app_config::kUartTxGpio,
              app_config::kUartRxGpio, app_config::kModbusSlaveId);
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+    uart_event_init_rx();
+    ESP_LOGI(TAG, "UART event RX mode, rx_timeout=3 always_timeout=1");
+#endif
     return ESP_OK;
 }
 
@@ -149,10 +161,43 @@ void uart_flush_rx() {
     (void)::uart_flush_input(app_config::kUartPort);
 }
 
+void uart_event_recover_rx() {
+    (void)::uart_flush_input(app_config::kUartPort);
+    if (s_uart_queue != nullptr) {
+        xQueueReset(s_uart_queue);
+    }
+}
+
+void uart_event_init_rx() {
+    uart_configure_rx_tuning();
+    (void)uart_set_always_rx_timeout(app_config::kUartPort, true);
+    uart_event_recover_rx();
+}
+
+void uart_read_event_chunk(uint8_t* buf, const size_t want, size_t* out_read) {
+    size_t got = 0;
+    if (out_read != nullptr) {
+        *out_read = 0;
+    }
+    if (buf == nullptr || want == 0) {
+        return;
+    }
+    const int n =
+        ::uart_read_bytes(app_config::kUartPort, buf, want, portMAX_DELAY);
+    got = n > 0 ? static_cast<size_t>(n) : 0;
+    if (out_read != nullptr) {
+        *out_read = got;
+    }
+    if (got < want) {
+        ESP_LOGW(TAG, "uart_read_event_chunk: wanted %u got %u", static_cast<unsigned>(want),
+                 static_cast<unsigned>(got));
+    }
+}
+
 void uart_configure_rx_tuning() {
-    // Short RTU frames: wake on first byte; gap timeout ~T3.5 (38 char times @ 8N2).
+    // Wake on first byte; inter-byte gap ~T3.5 @ 8N2 (~3.5 char times; MB_SERIAL_TOUT=3).
     (void)uart_set_rx_full_threshold(app_config::kUartPort, 1);
-    (void)uart_set_rx_timeout(app_config::kUartPort, 38);
+    (void)uart_set_rx_timeout(app_config::kUartPort, 3);
 }
 #endif
 

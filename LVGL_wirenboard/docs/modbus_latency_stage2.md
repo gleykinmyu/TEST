@@ -1,6 +1,6 @@
 # Modbus / UI latency stage 2 (instrumentation)
 
-Experimental builds use PlatformIO env suffixes `latency_a` … `latency_d` (see `platformio.ini`).
+Experimental builds use PlatformIO env suffixes `latency_a` … `latency_d` and **`latency_g`** (see `platformio.ini`).
 Production default remains `esp32s3_lcd7_cache64` (115200 baud, no diag flags).
 
 ## Code-confirmed delay sources
@@ -22,6 +22,7 @@ RS-485 **T3.5** reference: `app_config::kModbusT35Us(baud)` (8N2, 11 bit-times p
 - **B** (`APP_MODBUS_UART_FAST_POLL=1`): same `uart_read_bytes` as A, **5 ms** timeout (not 50), **no** `vTaskDelay(1)`, **does not** dequeue UART events (purging `UART_DATA` breaks PLC comm).
 - **C** (`APP_LVGL_NOTIFY_SYNC=1`): poll like A (50 ms + 1 ms delay) + task notify for UI.
 - **D**: `APP_MODBUS_UART_FAST_POLL` + `APP_LVGL_NOTIFY_SYNC` (lab only).
+- **G** (`APP_MODBUS_UART_EVENT=1` + `APP_LVGL_NOTIFY_SYNC=1`): event-queue UART RX (`uart_task_event`), no `vTaskDelay` / 50 ms poll; Fast Modbus like C. Details: [modbus_uart_event_g.md](modbus_uart_event_g.md).
 
 ## Hypotheses to test on hardware
 
@@ -41,3 +42,10 @@ RS-485 **T3.5** reference: `app_config::kModbusT35Us(baud)` (8N2, 11 bit-times p
 7. Repeat with **B** or **C** envs; compare same fields (do not change PCLK/cache/LVGL cores).
 
 Register map, fast queue algorithm, and `kLvglSyncIntervalMs` are unchanged in all variants.
+
+## Вариант F
+
+- PlatformIO env **`latency_f_espmodbus`**: esp-modbus slave вместо `modbus_uart_task`, те же `APP_LATENCY_DIAG=1` и `APP_LVGL_NOTIFY_SYNC=1`, что у C; Fast Modbus отключён.
+- Подробности совместимости, Fast Modbus и процедура сравнения с C — [esp_modbus_feasibility.md](esp_modbus_feasibility.md).
+- На мастере Wiren Board для F — шаблон **`wirenboard/templates/panel-template-std.json`** (без `sporadic` / FC 0x46).
+- Сборка: `pio run -e latency_f_espmodbus` (прошивка — pass по отчёту исследования); проводной замер **RX end → TX start** на стенде ещё не снят.

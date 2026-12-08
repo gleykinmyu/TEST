@@ -404,6 +404,79 @@ void uart_task_poll(void*) {
     }
 }
 
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+static void uart_event_read_payload(std::vector<uint8_t>& acc, const uart_event_t& ev) {
+    uint8_t chunk[256];
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    const int64_t read_start_us = esp_timer_get_time();
+#endif
+    auto read_n = [&](size_t want) {
+        while (want > 0) {
+            const size_t step = std::min(want, sizeof(chunk));
+            size_t nread = 0;
+            board::uart_read_event_chunk(chunk, step, &nread);
+            if (nread == 0) {
+                break;
+            }
+            process_rx_bytes(acc, chunk, nread);
+            want -= nread;
+            if (nread < step) {
+                break;
+            }
+        }
+    };
+
+    size_t want = ev.size;
+    if (ev.timeout_flag) {
+        want = std::max(want, board::uart_rx_buffered_len());
+    }
+    read_n(want);
+    if (ev.timeout_flag) {
+        for (;;) {
+            const size_t left = board::uart_rx_buffered_len();
+            if (left == 0) {
+                break;
+            }
+            read_n(left);
+        }
+    }
+#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    latency_diag::record_us(latency_diag::Metric::UartRead, esp_timer_get_time() - read_start_us);
+#endif
+}
+
+void uart_task_event(void*) {
+    std::vector<uint8_t> acc;
+    acc.reserve(256);
+    uart_event_t ev{};
+    for (;;) {
+        if (!board::uart_wait_event(&ev, portMAX_DELAY)) {
+            continue;
+        }
+        do {
+            switch (ev.type) {
+            case UART_DATA:
+                uart_event_read_payload(acc, ev);
+                break;
+            case UART_FIFO_OVF:
+            case UART_BUFFER_FULL:
+                board::uart_drain_hw_errors(ev);
+                board::uart_event_recover_rx();
+                acc.clear();
+                break;
+            case UART_PARITY_ERR:
+            case UART_FRAME_ERR:
+            case UART_BREAK:
+                board::uart_drain_hw_errors(ev);
+                break;
+            default:
+                break;
+            }
+        } while (board::uart_wait_event(&ev, 0));
+    }
+}
+#endif
+
 #if defined(APP_MODBUS_UART_FAST_POLL) && APP_MODBUS_UART_FAST_POLL
 /// Variant B/D UART leg: poll with 5 ms read timeout, no vTaskDelay(1). Do not touch UART event queue.
 void uart_task_fast_poll(void*) {
@@ -444,11 +517,17 @@ void start(panel::ButtonModel& model) {
 #endif
 
     const auto restart = fast.build_restart_event_frame();
-    board::uart_write(restart.data(), static_cast<int>(restart.size()));
 
-#if defined(APP_MODBUS_UART_FAST_POLL) && APP_MODBUS_UART_FAST_POLL
+#if defined(APP_MODBUS_UART_EVENT) && APP_MODBUS_UART_EVENT
+    xTaskCreatePinnedToCore(uart_task_event, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
+    // RX task must block on the event queue before any line TX (restart / responses).
+    vTaskDelay(pdMS_TO_TICKS(2));
+    board::uart_write(restart.data(), static_cast<int>(restart.size()));
+#elif defined(APP_MODBUS_UART_FAST_POLL) && APP_MODBUS_UART_FAST_POLL
+    board::uart_write(restart.data(), static_cast<int>(restart.size()));
     xTaskCreatePinnedToCore(uart_task_fast_poll, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
 #else
+    board::uart_write(restart.data(), static_cast<int>(restart.size()));
     xTaskCreatePinnedToCore(uart_task_poll, "modbus_uart", 8192, nullptr, 5, nullptr, 0);
 #endif
 }
@@ -471,16 +550,18 @@ void notify_button_press(size_t index, uint16_t counter) {
 
 void notify_discrete_input(size_t index) {
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
+    if (g_fast == nullptr) {
+        notify_discrete_for_button(index);
+        return;
+    }
     const int64_t t0 = esp_timer_get_time();
 #endif
     notify_discrete_for_button(index);
 #if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
     latency_diag::record_us(latency_diag::Metric::FastNotify, esp_timer_get_time() - t0);
-    if (g_fast != nullptr) {
-        const size_t depth =
-            g_fast->queue_depth() + (g_fast->in_flight_active() ? static_cast<size_t>(1) : 0);
-        latency_diag::note_fast_queue_depth(depth);
-    }
+    const size_t depth =
+        g_fast->queue_depth() + (g_fast->in_flight_active() ? static_cast<size_t>(1) : 0);
+    latency_diag::note_fast_queue_depth(depth);
 #endif
 }
 

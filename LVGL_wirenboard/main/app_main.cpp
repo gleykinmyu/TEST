@@ -4,6 +4,9 @@
 #include "lvgl_button_view.hpp"
 #include "lvgl_comm_indicator.hpp"
 #include "modbus_uart_task.hpp"
+#if defined(APP_MODBUS_ESP_MODBUS) && APP_MODBUS_ESP_MODBUS
+#include "modbus_esp_slave.hpp"
+#endif
 #include "rs485_diag.hpp"
 #include "ui_debug_overlay.hpp"
 #include "ui_trace.hpp"
@@ -203,7 +206,11 @@ static void lvgl_ui_task(void*) {
 extern "C" void app_main(void) {
     ESP_LOGI(TAG, "LVGL Wiren Board teaching panel");
     ESP_ERROR_CHECK(board::display_init());
+#if defined(APP_MODBUS_ESP_MODBUS) && APP_MODBUS_ESP_MODBUS
+    modbus_esp_slave::start(g_model);
+#else
     ESP_ERROR_CHECK(board::uart_rs485_init());
     modbus_task::start(g_model);
+#endif
     xTaskCreatePinnedToCore(lvgl_ui_task, "lvgl_ui", 8192, nullptr, 4, nullptr, 1);
 }

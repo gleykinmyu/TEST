@@ -13,3 +13,5 @@ managed_components/
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+# local upstream clones for research
+.research/

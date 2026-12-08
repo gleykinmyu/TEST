@@ -1,0 +1,4 @@
+dependencies:
+  idf: ">=5.5,<5.6"
+  espressif/esp-modbus:
+    version: "==2.1.4"
