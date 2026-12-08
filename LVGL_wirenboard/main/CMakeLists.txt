@@ -32,7 +32,11 @@ set(MAIN_REQUIRES
 
 if(DEFINED APP_MODBUS_ESP_MODBUS AND NOT APP_MODBUS_ESP_MODBUS EQUAL 0)
     list(APPEND MAIN_SRCS modbus_esp_slave.cpp)
-    list(APPEND MAIN_REQUIRES latency_f_espmodbus)
+    if(DEFINED APP_MODBUS_ESP_MODBUS_WB AND NOT APP_MODBUS_ESP_MODBUS_WB EQUAL 0)
+        list(APPEND MAIN_REQUIRES esp-modbus-wb)
+    else()
+        list(APPEND MAIN_REQUIRES latency_f_espmodbus)
+    endif()
 endif()
 
 idf_component_register(
@@ -43,6 +47,13 @@ idf_component_register(
     REQUIRES
         ${MAIN_REQUIRES}
 )
+
+if(DEFINED APP_MODBUS_ESP_MODBUS_WB AND NOT APP_MODBUS_ESP_MODBUS_WB EQUAL 0)
+    idf_build_get_property(main_build_components BUILD_COMPONENTS)
+    if("espressif__esp-modbus" IN_LIST main_build_components)
+        message(FATAL_ERROR "main: espressif__esp-modbus must not be built with esp-modbus-wb (check EXCLUDE_COMPONENTS)")
+    endif()
+endif()
 
 if(BSP_STUB)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE BSP_STUB=1)
@@ -68,4 +79,7 @@ if(DEFINED APP_LCD_PCLK_HZ)
 endif()
 if(DEFINED APP_MODBUS_ESP_MODBUS AND NOT APP_MODBUS_ESP_MODBUS EQUAL 0)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_MODBUS_ESP_MODBUS=${APP_MODBUS_ESP_MODBUS})
+endif()
+if(DEFINED APP_MODBUS_ESP_MODBUS_WB AND NOT APP_MODBUS_ESP_MODBUS_WB EQUAL 0)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE APP_MODBUS_ESP_MODBUS_WB=${APP_MODBUS_ESP_MODBUS_WB})
 endif()
