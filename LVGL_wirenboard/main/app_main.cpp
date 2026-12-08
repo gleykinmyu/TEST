@@ -1,20 +1,11 @@
 #include "app_config.h"
 #include "board_driver.hpp"
-#include "latency_diag.hpp"
 #include "lvgl_button_view.hpp"
 #include "lvgl_comm_indicator.hpp"
-#include "modbus_uart_task.hpp"
-#if defined(APP_MODBUS_ESP_MODBUS_WB) && APP_MODBUS_ESP_MODBUS_WB
-#include "modbus_esp_wb_slave.hpp"
-#elif defined(APP_MODBUS_ESP_MODBUS) && APP_MODBUS_ESP_MODBUS
 #include "modbus_esp_slave.hpp"
-#endif
-#include "rs485_diag.hpp"
 #include "ui_debug_overlay.hpp"
-#include "ui_trace.hpp"
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
 #include "ui_sync_notify.hpp"
-#endif
+#include "ui_trace.hpp"
 
 #include "display_diag.hpp"
 #include "palette.h"
@@ -74,25 +65,16 @@ static void display_unlock() {
 #endif
 }
 
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
 static void sync_ui_generation_locked(uint32_t& last_synced_gen) {
     for (;;) {
         const uint32_t gen = g_model.ui_generation();
         if (gen == last_synced_gen) {
             break;
         }
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-        const int64_t sync_start_us = esp_timer_get_time();
-#endif
         (void)g_view.sync_from_model();
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-        latency_diag::record_us(latency_diag::Metric::UiSyncTotal,
-                                esp_timer_get_time() - sync_start_us);
-#endif
         last_synced_gen = gen;
     }
 }
-#endif // APP_LVGL_NOTIFY_SYNC
 
 static void lvgl_ui_task(void*) {
 #if BSP_STUB
@@ -120,9 +102,7 @@ static void lvgl_ui_task(void*) {
     (void)esp_lv_adapter_report_activity();
 #endif
 
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
     ui_sync_notify_register_task(xTaskGetCurrentTaskHandle());
-#endif
 
     uint32_t last_ui_gen = g_model.ui_generation();
     int64_t last_comm_sync_us = 0;
@@ -132,28 +112,13 @@ static void lvgl_ui_task(void*) {
 #if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
         display_diag::log_stats_slow();
 #endif
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-        latency_diag::log_summary_if_due();
-#endif
 
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
         (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(app_config::kLvglSyncIntervalMs));
-#else
-        vTaskDelay(pdMS_TO_TICKS(app_config::kLvglSyncIntervalMs));
-#endif
 
 #if !BSP_STUB
         bool activity_after_unlock = false;
 #endif
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-        const int64_t lock_wait_start_us = esp_timer_get_time();
-#endif
         if (display_try_lock(100)) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-            latency_diag::record_us(latency_diag::Metric::LvglLockWait,
-                                    esp_timer_get_time() - lock_wait_start_us);
-            const int64_t lock_held_start_us = esp_timer_get_time();
-#endif
             const int64_t now_us = esp_timer_get_time();
             bool activity = false;
 #if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
@@ -165,37 +130,11 @@ static void lvgl_ui_task(void*) {
                 last_comm_sync_us = now_us;
             }
 
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
             sync_ui_generation_locked(last_ui_gen);
-#else
-            const uint32_t gen = g_model.ui_generation();
-            if (gen != last_ui_gen) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                const int64_t sync_start_us = esp_timer_get_time();
-#endif
-                activity = g_view.sync_from_model() || activity;
-                last_ui_gen = gen;
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-                latency_diag::record_us(latency_diag::Metric::UiSyncTotal,
-                                        esp_timer_get_time() - sync_start_us);
-#endif
-            }
-#endif
 #if !BSP_STUB
             activity_after_unlock = activity;
 #endif
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-            latency_diag::record_us(latency_diag::Metric::LvglLockHeld,
-                                    esp_timer_get_time() - lock_held_start_us);
-#endif
             display_unlock();
-        } else {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-            latency_diag::inc_lvgl_lock_fail();
-#endif
-            if (app_config::kRs485DiagEnabled) {
-                rs485_diag::inc_lvgl_lock_timeout();
-            }
         }
 #if !BSP_STUB
         if (activity_after_unlock) {
@@ -208,13 +147,6 @@ static void lvgl_ui_task(void*) {
 extern "C" void app_main(void) {
     ESP_LOGI(TAG, "LVGL Wiren Board teaching panel");
     ESP_ERROR_CHECK(board::display_init());
-#if defined(APP_MODBUS_ESP_MODBUS_WB) && APP_MODBUS_ESP_MODBUS_WB
-    modbus_esp_wb_slave::start(g_model);
-#elif defined(APP_MODBUS_ESP_MODBUS) && APP_MODBUS_ESP_MODBUS
     modbus_esp_slave::start(g_model);
-#else
-    ESP_ERROR_CHECK(board::uart_rs485_init());
-    modbus_task::start(g_model);
-#endif
     xTaskCreatePinnedToCore(lvgl_ui_task, "lvgl_ui", 8192, nullptr, 4, nullptr, 1);
 }

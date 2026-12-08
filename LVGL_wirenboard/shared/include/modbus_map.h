@@ -45,7 +45,4 @@ inline constexpr uint16_t discrete_input_reg(size_t button) {
     return static_cast<uint16_t>(kDiscInputBase + button);
 }
 
-/// Broadcast address for Fast Modbus (not used for standard RTU except parser accept).
-inline constexpr uint8_t kFastModbusBroadcastAddr = 0xFD;
-
 } // namespace panel

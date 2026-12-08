@@ -1,7 +1,6 @@
 #include "modbus_esp_slave.hpp"
 
 #include "app_config.h"
-#include "latency_diag.hpp"
 #include "modbus_register_server.h"
 #include "modbus_rtu.h"
 #include "wb_master_activity.h"
@@ -22,30 +21,10 @@ namespace {
 static const char* TAG = "esp_mb_slave";
 static panel::ModbusRegisterServer* g_server = nullptr;
 
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
 static uint32_t g_response_count = 0;
 static uint32_t g_exception_count = 0;
 static uint32_t g_fc03_count = 0;
 static esp_timer_handle_t g_diag_timer = nullptr;
-
-void record_fc_process_us(const uint8_t func, const int64_t delta_us) {
-    switch (func) {
-    case 0x02:
-        latency_diag::record_us(latency_diag::Metric::Fc02, delta_us);
-        break;
-    case 0x04:
-        latency_diag::record_us(latency_diag::Metric::Fc04, delta_us);
-        break;
-    case 0x06:
-        latency_diag::record_us(latency_diag::Metric::Fc06, delta_us);
-        break;
-    case 0x10:
-        latency_diag::record_us(latency_diag::Metric::Fc16, delta_us);
-        break;
-    default:
-        break;
-    }
-}
 
 void diag_timer_cb(void*) {
     const size_t heap_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
@@ -64,13 +43,7 @@ void diag_timer_cb(void*) {
              static_cast<unsigned long>(g_response_count),
              static_cast<unsigned long>(g_exception_count),
              static_cast<unsigned long>(g_fc03_count));
-#if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
-    static char stats_buf[2048];
-    vTaskGetRunTimeStats(stats_buf);
-    ESP_LOGI(TAG, "runtime stats:\n%s", stats_buf);
-#endif
 }
-#endif // APP_LATENCY_DIAG
 
 extern "C" mb_exception_t panel_mbs_fc_handler(void* /*inst*/, uint8_t* frame_ptr, uint16_t* len) {
     if (frame_ptr == nullptr || len == nullptr || g_server == nullptr) {
@@ -96,10 +69,6 @@ extern "C" mb_exception_t panel_mbs_fc_handler(void* /*inst*/, uint8_t* frame_pt
         return MB_EX_ILLEGAL_DATA_VALUE;
     }
 
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-    const int64_t proc_start_us = esp_timer_get_time();
-#endif
-
     if (addr == app_config::kModbusSlaveId) {
         panel::wb_master_activity_note(esp_timer_get_time());
     }
@@ -111,43 +80,32 @@ extern "C" mb_exception_t panel_mbs_fc_handler(void* /*inst*/, uint8_t* frame_pt
         return MB_EX_NONE;
     }
 
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
-    const int64_t proc_delta_us = esp_timer_get_time() - proc_start_us;
     if (req->function == 0x03) {
         g_fc03_count++;
-    } else {
-        record_fc_process_us(req->function, proc_delta_us);
     }
-#endif
 
     if (res != panel::ModbusProcessResult::Handled && res != panel::ModbusProcessResult::Exception) {
         return MB_EX_NONE;
     }
     if (out.size() < 4) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
         g_exception_count++;
-#endif
         return MB_EX_SLAVE_DEVICE_FAILURE;
     }
 
     const size_t pdu_len = out.size() - 3;
     if (pdu_len > 250) {
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
         g_exception_count++;
-#endif
         return MB_EX_SLAVE_DEVICE_FAILURE;
     }
 
     std::memcpy(frame_ptr, out.data() + 1, pdu_len);
     *len = static_cast<uint16_t>(pdu_len);
 
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
     if (res == panel::ModbusProcessResult::Exception) {
         g_exception_count++;
     } else {
         g_response_count++;
     }
-#endif
 
     return MB_EX_NONE;
 }
@@ -193,7 +151,6 @@ void start(panel::ButtonModel& model) {
 
     ESP_ERROR_CHECK(mbc_slave_start(mbc_slave_handle));
 
-#if defined(APP_LATENCY_DIAG) && APP_LATENCY_DIAG
     if (g_diag_timer == nullptr) {
         const esp_timer_create_args_t targs = {
             .callback = diag_timer_cb,
@@ -205,7 +162,6 @@ void start(panel::ButtonModel& model) {
         ESP_ERROR_CHECK(esp_timer_create(&targs, &g_diag_timer));
         ESP_ERROR_CHECK(esp_timer_start_periodic(g_diag_timer, 5 * 1000 * 1000));
     }
-#endif
 
     ESP_LOGI(TAG,
              "esp-modbus slave uid=%u UART%d %lu 8N2 TX=%d RX=%d Fast Modbus disabled",

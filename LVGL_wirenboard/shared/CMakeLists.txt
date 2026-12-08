@@ -9,7 +9,6 @@ add_library(panel_core
     src/utf8_label.cpp
     src/modbus_rtu.cpp
     src/modbus_register_server.cpp
-    src/fast_modbus.cpp
     src/wb_master_activity.cpp
 )
 target_include_directories(panel_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -24,7 +23,6 @@ add_executable(panel_tests
     tests/test_modbus_rtu.cpp
     tests/test_modbus_server.cpp
     tests/test_modbus_discrete.cpp
-    tests/test_fast_modbus.cpp
     tests/test_wb_master_activity.cpp
     tests/test_modbus_label_partial.cpp
 )

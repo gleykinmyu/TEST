@@ -7,3 +7,5 @@ dependencies:
   espressif/esp_lvgl_adapter:
     version: "^0.5.2"
     public: true
+  espressif/esp-modbus:
+    version: "==2.1.4"

@@ -1,7 +1,5 @@
 #include "ui_sync_notify.hpp"
 
-#if defined(APP_LVGL_NOTIFY_SYNC) && APP_LVGL_NOTIFY_SYNC
-
 namespace {
 TaskHandle_t s_lvgl_ui_task = nullptr;
 } // namespace
@@ -15,5 +13,3 @@ extern "C" void ui_sync_notify_generation_changed() {
         xTaskNotifyGive(s_lvgl_ui_task);
     }
 }
-
-#endif

@@ -1,7 +1,6 @@
 #include "modbus_register_server.h"
 
 #include "modbus_diag.h"
-#include "modbus_hooks.h"
 #include "palette.h"
 #include "utf8_label.h"
 
@@ -11,19 +10,12 @@
 namespace {
 
 ModbusServerDiag* g_server_diag = nullptr;
-panel::ModbusEnabledChangedHook g_enabled_hook = nullptr;
 
 } // namespace
 
 void modbus_register_server_set_diag(ModbusServerDiag* d) {
     g_server_diag = d;
 }
-
-namespace panel {
-void modbus_register_set_enabled_hook(ModbusEnabledChangedHook hook) {
-    ::g_enabled_hook = hook;
-}
-} // namespace panel
 
 namespace panel {
 
@@ -143,9 +135,6 @@ bool ModbusRegisterServer::write_holding_single(uint16_t reg, uint16_t value, ui
             pressed_was = st[b].pressed;
         });
         model_.set_enabled(b, value != 0);
-        if (g_enabled_hook != nullptr) {
-            g_enabled_hook(b);
-        }
         const bool pressed_now = model_.snapshot(b).pressed;
         if (g_server_diag != nullptr && g_server_diag->fc06_enabled != nullptr) {
             g_server_diag->fc06_enabled(b, value, pressed_was, pressed_now);

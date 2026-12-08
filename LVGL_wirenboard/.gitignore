@@ -1,4 +1,5 @@
 shared/build/
+shared/*.exe
 .pio/
 build/
 sdkconfig
@@ -15,3 +16,4 @@ managed_components/
 .vscode/ipch
 # local upstream clones for research
 .research/
+.cursor/state/

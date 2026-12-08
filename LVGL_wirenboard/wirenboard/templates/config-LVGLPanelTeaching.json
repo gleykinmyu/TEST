@@ -34,7 +34,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 3,
-        "sporadic": true,
         "group": "g_button_1"
       },
       {
@@ -42,7 +41,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 4,
-        "sporadic": true,
         "group": "g_button_2"
       },
       {
@@ -50,7 +48,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 5,
-        "sporadic": true,
         "group": "g_button_3"
       },
       {
@@ -58,7 +55,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 6,
-        "sporadic": true,
         "group": "g_button_4"
       },
       {
@@ -66,7 +62,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 7,
-        "sporadic": true,
         "group": "g_button_5"
       },
       {
@@ -74,7 +69,6 @@
         "type": "value",
         "reg_type": "press_counter",
         "address": 8,
-        "sporadic": true,
         "group": "g_button_6"
       },
       {
@@ -263,7 +257,6 @@
         "reg_type": "discrete",
         "address": 0,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_1"
       },
       {
@@ -272,7 +265,6 @@
         "reg_type": "discrete",
         "address": 1,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_2"
       },
       {
@@ -281,7 +273,6 @@
         "reg_type": "discrete",
         "address": 2,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_3"
       },
       {
@@ -290,7 +281,6 @@
         "reg_type": "discrete",
         "address": 3,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_4"
       },
       {
@@ -299,7 +289,6 @@
         "reg_type": "discrete",
         "address": 4,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_5"
       },
       {
@@ -308,7 +297,6 @@
         "reg_type": "discrete",
         "address": 5,
         "readonly": true,
-        "sporadic": true,
         "group": "g_button_6"
       }
     ],
