@@ -1,2 +1,0 @@
-# Variant B only: restart RGB DMA in VSYNC (one Kconfig change vs baseline).
-CONFIG_LCD_RGB_RESTART_IN_VSYNC=y

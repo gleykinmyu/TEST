@@ -1,152 +1,115 @@
 #include "app_config.h"
 #include "board_driver.hpp"
-#include "lvgl_button_view.hpp"
 #include "lvgl_comm_indicator.hpp"
-#include "modbus_esp_slave.hpp"
-#include "ui_debug_overlay.hpp"
-#include "ui_sync_notify.hpp"
-#include "ui_trace.hpp"
-
-#include "display_diag.hpp"
-#include "palette.h"
+#include "modbus_device.hpp"
+#include "modbus_map.h"
+#include "widgets/button.hpp"
 
 #include "esp_log.h"
+#include "esp_lv_adapter.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "button_model.h"
-
-#if BSP_STUB
-#include "bsp/esp-bsp.h"
-#else
-#include "esp_lv_adapter.h"
-#endif
+#include <array>
+#include <cstdint>
 
 static const char* TAG = "app";
-static panel::ButtonModel g_model;
-static ui::LvglButtonView g_view(g_model);
 static ui::CommIndicator g_comm;
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-static ui::DebugOverlay g_debug_overlay;
-#endif
-
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
-    (!defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH)
-/** Runs under esp_lv_adapter_lock so sync_from_model reaches LVGL immediately. */
-static bool local_color_bench_tick_locked(panel::ButtonModel& model, ui::LvglButtonView& view) {
-    static int64_t last_us = 0;
-    static uint8_t next_color = 0;
-    const int64_t now = esp_timer_get_time();
-    if (now - last_us < 4 * 1000 * 1000) {
-        return false;
-    }
-    last_us = now;
-    next_color = static_cast<uint8_t>((next_color + 1) % panel::kPaletteCount);
-    ui_trace::note_local_color_write(0, next_color);
-    (void)model.set_color(0, next_color);
-    return view.sync_from_model();
-}
-#endif
 
 static bool display_try_lock(const int timeout_ms) {
-#if BSP_STUB
-    return bsp_display_lock(static_cast<uint32_t>(timeout_ms));
-#else
     return esp_lv_adapter_lock(timeout_ms) == ESP_OK;
-#endif
 }
 
 static void display_unlock() {
-#if BSP_STUB
-    bsp_display_unlock();
-#else
     esp_lv_adapter_unlock();
-#endif
 }
 
-static void sync_ui_generation_locked(uint32_t& last_synced_gen) {
-    for (;;) {
-        const uint32_t gen = g_model.ui_generation();
-        if (gen == last_synced_gen) {
-            break;
-        }
-        (void)g_view.sync_from_model();
-        last_synced_gen = gen;
-    }
+static void button_grid_rect(const size_t index, int32_t& x, int32_t& y, int32_t& w, int32_t& h) {
+    static constexpr int cols = 3;
+    static constexpr int rows = 2;
+    static constexpr int pad = 12;
+    const int content_h = app_config::kDisplayHeight - app_config::kCommBarHeight;
+    const int bw = (app_config::kDisplayWidth - pad * (cols + 1)) / cols;
+    const int bh = (content_h - pad * (rows + 1)) / rows;
+    const int col = static_cast<int>(index) % cols;
+    const int row = static_cast<int>(index) / cols;
+    w = bw;
+    h = bh;
+    x = pad + col * (bw + pad);
+    y = app_config::kCommBarHeight + pad + row * (bh + pad);
 }
 
 static void lvgl_ui_task(void*) {
-#if BSP_STUB
-    // lvgl_port_lock(0) waits forever. Do not pass -1: it overflows pdMS_TO_TICKS.
-    const bool locked = bsp_display_lock(0);
-#else
-    // esp_lv_adapter_lock(-1) waits forever; 0 returns immediately.
     const bool locked = display_try_lock(-1);
-#endif
     if (!locked) {
         ESP_LOGE(TAG, "lvgl_ui_task: display lock failed before UI create");
         vTaskDelete(nullptr);
         return;
     }
 
+    modbus_device::set_ui_task(xTaskGetCurrentTaskHandle());
+    panel::Registers& regs = modbus_device::registers();
+
     lv_obj_t* scr = lv_screen_active();
     g_comm.create(scr);
-    g_view.create(scr);
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-    g_debug_overlay.create(scr);
-    ui_trace::reset();
-#endif
+
+    std::array<Button, panel::kButtonCount> buttons{
+        Button{regs, 0}, Button{regs, 1}, Button{regs, 2},
+        Button{regs, 3}, Button{regs, 4}, Button{regs, 5},
+    };
+    for (size_t i = 0; i < panel::kButtonCount; ++i) {
+        int32_t x = 0;
+        int32_t y = 0;
+        int32_t w = 0;
+        int32_t h = 0;
+        button_grid_rect(i, x, y, w, h);
+        buttons[i].create(scr, x, y, w, h);
+        buttons[i].apply(panel::kDirtyAll);
+    }
+
     display_unlock();
-#if !BSP_STUB
     (void)esp_lv_adapter_report_activity();
-#endif
 
-    ui_sync_notify_register_task(xTaskGetCurrentTaskHandle());
-
-    uint32_t last_ui_gen = g_model.ui_generation();
     int64_t last_comm_sync_us = 0;
     constexpr int64_t kCommSyncMinUs = 300 * 1000;
 
     for (;;) {
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-        display_diag::log_stats_slow();
-#endif
+        uint32_t dirty = 0;
+        (void)xTaskNotifyWait(0, UINT32_MAX, &dirty, pdMS_TO_TICKS(app_config::kLvglSyncIntervalMs));
 
-        (void)ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(app_config::kLvglSyncIntervalMs));
+        const int64_t now_us = esp_timer_get_time();
+        const bool comm_due = (now_us - last_comm_sync_us) >= kCommSyncMinUs;
+        if (dirty == 0 && !comm_due) {
+            continue;
+        }
 
-#if !BSP_STUB
-        bool activity_after_unlock = false;
-#endif
         if (display_try_lock(100)) {
-            const int64_t now_us = esp_timer_get_time();
             bool activity = false;
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG && \
-    (!defined(APP_DISPLAY_LOCAL_COLOR_BENCH) || APP_DISPLAY_LOCAL_COLOR_BENCH)
-            activity = local_color_bench_tick_locked(g_model, g_view);
-#endif
-            if (now_us - last_comm_sync_us >= kCommSyncMinUs) {
+            if (comm_due) {
                 activity = g_comm.sync_state() || activity;
                 last_comm_sync_us = now_us;
             }
-
-            sync_ui_generation_locked(last_ui_gen);
-#if !BSP_STUB
-            activity_after_unlock = activity;
-#endif
+            for (size_t i = 0; i < panel::kButtonCount; ++i) {
+                buttons[i].apply(dirty);
+            }
             display_unlock();
+            if (activity) {
+                (void)esp_lv_adapter_report_activity();
+            }
+        } else if (dirty != 0) {
+            xTaskNotify(xTaskGetCurrentTaskHandle(), dirty, eSetBits);
         }
-#if !BSP_STUB
-        if (activity_after_unlock) {
-            (void)esp_lv_adapter_report_activity();
-        }
-#endif
     }
 }
 
 extern "C" void app_main(void) {
     ESP_LOGI(TAG, "LVGL Wiren Board teaching panel");
     ESP_ERROR_CHECK(board::display_init());
-    modbus_esp_slave::start(g_model);
-    xTaskCreatePinnedToCore(lvgl_ui_task, "lvgl_ui", 8192, nullptr, 4, nullptr, 1);
+    modbus_device::start();
+    if (xTaskCreatePinnedToCore(lvgl_ui_task, "lvgl_ui", 8192, nullptr, 4, nullptr, 1) !=
+        pdPASS) {
+        ESP_LOGE(TAG, "xTaskCreatePinnedToCore(lvgl_ui) failed");
+        abort();
+    }
 }

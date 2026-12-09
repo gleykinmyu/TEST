@@ -30,7 +30,7 @@ bool utf8_decode_one(const uint8_t*& p, const uint8_t* end, uint32_t& cp) {
         return true;
     }
     if ((c0 & 0xF0) == 0xE0) {
-        if (p + 1 > end) {
+        if (p + 2 > end) {
             return false;
         }
         const uint8_t c1 = *p++;
@@ -45,7 +45,7 @@ bool utf8_decode_one(const uint8_t*& p, const uint8_t* end, uint32_t& cp) {
         return true;
     }
     if ((c0 & 0xF8) == 0xF0) {
-        if (p + 2 > end) {
+        if (p + 3 > end) {
             return false;
         }
         const uint8_t c1 = *p++;
@@ -86,51 +86,17 @@ LabelRegs label_pack(const std::string& text) {
     return out;
 }
 
-std::string label_unpack(const LabelRegs& regs) {
-    std::string s;
-    s.reserve(kLabelByteLen);
+size_t label_regs_to_cstr(const uint16_t* regs, char* out) {
+    size_t len = 0;
     for (size_t i = 0; i < kLabelRegCount; ++i) {
-        const uint8_t b = static_cast<uint8_t>(regs.data[i] & 0xFF);
-        if (b == 0x00 || b == 0xFF) {
+        const uint8_t b = static_cast<uint8_t>(regs[i] & 0xFF);
+        if (b == 0x00) {
             break;
         }
-        s.push_back(static_cast<char>(b));
+        out[len++] = static_cast<char>(b);
     }
-    return s;
-}
-
-LabelApplyResult label_apply_raw(std::string& current, const uint8_t new_bytes[kLabelByteLen]) {
-    if (!utf8_valid(new_bytes, kLabelByteLen)) {
-        return LabelApplyResult::InvalidUtf8;
-    }
-    size_t end = kLabelByteLen;
-    for (size_t i = 0; i < kLabelByteLen; ++i) {
-        if (new_bytes[i] == 0x00) {
-            end = i;
-            break;
-        }
-    }
-    current.assign(reinterpret_cast<const char*>(new_bytes), end);
-    return LabelApplyResult::Ok;
-}
-
-std::vector<uint16_t> label_bytes_to_regs(const uint8_t* bytes, size_t len) {
-    std::vector<uint16_t> regs;
-    regs.reserve(len);
-    for (size_t i = 0; i < len; ++i) {
-        regs.push_back(bytes[i]);
-    }
-    return regs;
-}
-
-void label_regs_to_bytes(const uint16_t* regs, size_t reg_count, uint8_t* out, size_t out_len) {
-    const size_t n = reg_count < out_len ? reg_count : out_len;
-    for (size_t i = 0; i < n; ++i) {
-        out[i] = static_cast<uint8_t>(regs[i] & 0xFF);
-    }
-    for (size_t i = n; i < out_len; ++i) {
-        out[i] = 0;
-    }
+    out[len] = '\0';
+    return len;
 }
 
 } // namespace panel

@@ -5,29 +5,18 @@
 #include "esp_check.h"
 #include "esp_log.h"
 
-#if BSP_STUB
-#include "bsp/esp-bsp.h"
-#else
 #include <cassert>
 
-#include "display_diag.hpp"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_lcd_touch.h"
 #include "esp_lv_adapter.h"
-#include "fb_trace.h"
 #include "waveshare_rgb_lcd_port.h"
-#endif
 
 namespace board {
 
 static const char* TAG = "board";
 
 esp_err_t display_init() {
-#if BSP_STUB
-    ESP_RETURN_ON_ERROR(bsp_display_start(), TAG, "bsp display");
-    bsp_display_backlight_on();
-    return ESP_OK;
-#else
     const esp_lv_adapter_rotation_t rotation = ESP_LV_ADAPTER_ROTATE_0;
     // DEFAULT_RGB → TRIPLE_PARTIAL (Espressif). Do not use DOUBLE_FULL/DIRECT from ui task:
     // flush waits on the LVGL worker task notification; lv_refr_now() from lvgl_ui_task deadlocks.
@@ -64,23 +53,9 @@ esp_err_t display_init() {
 
     ESP_RETURN_ON_ERROR(esp_lv_adapter_start(), TAG, "lv adapter start");
 
-    void* rgb_fb0 = nullptr;
-    void* rgb_fb1 = nullptr;
-    void* rgb_fb2 = nullptr;
-    if (esp_lcd_rgb_panel_get_frame_buffer(panel_handle, 3, &rgb_fb0, &rgb_fb1, &rgb_fb2) == ESP_OK) {
-        fb_trace_register_panel_fbs(rgb_fb0, rgb_fb1, rgb_fb2);
-    }
-
-#if defined(APP_DISPLAY_DIAG) && APP_DISPLAY_DIAG
-    // повторный register_event_callbacks заменяет on_frame_buf_complete адаптера.
-    display_diag::attach_lvgl_display(disp);
-    ESP_LOGI(TAG, "display diag: LV_EVENT_REFR_READY hook");
-#endif
-
     ESP_LOGI(TAG, "Waveshare RGB LCD + esp_lv_adapter ready PCLK=%d Hz bounce_px=%d",
              EXAMPLE_LCD_PIXEL_CLOCK_HZ, EXAMPLE_RGB_BOUNCE_BUFFER_SIZE_PX);
     return ESP_OK;
-#endif
 }
 
 } // namespace board

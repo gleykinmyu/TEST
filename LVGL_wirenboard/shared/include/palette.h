@@ -24,14 +24,4 @@ inline constexpr PaletteColor kPalette[8] = {
 
 inline constexpr uint8_t kPaletteCount = 8;
 
-inline uint16_t rgb888_to_rgb565(uint8_t r, uint8_t g, uint8_t b) {
-    return static_cast<uint16_t>(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
-}
-
-inline uint16_t palette_rgb565(uint8_t index) {
-    const uint8_t i = index < kPaletteCount ? index : 0;
-    const auto& c = kPalette[i];
-    return rgb888_to_rgb565(c.r, c.g, c.b);
-}
-
 } // namespace panel

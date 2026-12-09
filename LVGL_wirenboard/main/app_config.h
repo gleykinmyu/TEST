@@ -23,10 +23,9 @@ inline constexpr uart_word_length_t kUartDataBits = UART_DATA_8_BITS;
 inline constexpr uart_parity_t kUartParity = UART_PARITY_DISABLE;
 inline constexpr uart_stop_bits_t kUartStopBits = UART_STOP_BITS_2;
 
-/// How often lvgl_ui_task refreshes widgets from ButtonModel (ms).
+/// How often lvgl_ui_task waits on Modbus/UI notifications (ms).
 inline constexpr int kLvglSyncIntervalMs = 300;
 
-inline constexpr int kStatusBarHeight = 0;
 inline constexpr int kCommBarHeight = 30;
 inline constexpr int kWbCommTimeoutMs = 3000;
 

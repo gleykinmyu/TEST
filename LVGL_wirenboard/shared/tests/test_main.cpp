@@ -1,13 +1,10 @@
 #include <cstdio>
 #include <cstdlib>
 
-extern int run_button_model_tests();
 extern int run_utf8_label_tests();
-extern int run_modbus_rtu_tests();
-extern int run_modbus_server_tests();
-extern int run_modbus_discrete_tests();
 extern int run_wb_master_activity_tests();
-extern int run_modbus_label_partial_tests();
+extern int run_registers_tests();
+extern int run_modbus_rules_tests();
 
 #define RUN(suite)                                                                                 \
     do {                                                                                           \
@@ -20,13 +17,10 @@ extern int run_modbus_label_partial_tests();
 
 int main() {
     int failures = 0;
-    RUN(run_button_model_tests);
     RUN(run_utf8_label_tests);
-    RUN(run_modbus_rtu_tests);
-    RUN(run_modbus_server_tests);
-    RUN(run_modbus_discrete_tests);
     RUN(run_wb_master_activity_tests);
-    RUN(run_modbus_label_partial_tests);
+    RUN(run_registers_tests);
+    RUN(run_modbus_rules_tests);
     if (failures != 0) {
         std::fprintf(stderr, "%d test suite(s) failed\n", failures);
         return EXIT_FAILURE;

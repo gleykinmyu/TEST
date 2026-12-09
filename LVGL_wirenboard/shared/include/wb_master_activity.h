@@ -12,7 +12,6 @@ enum class WbCommState : uint8_t {
 
 /// Monotonic microseconds of last addressed RTU request accepted for this slave (not Fast Modbus broadcast).
 void wb_master_activity_note(int64_t mono_us);
-int64_t wb_master_activity_last_us();
 
 WbCommState wb_master_activity_state(int64_t now_us, int64_t timeout_us);
 

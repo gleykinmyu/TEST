@@ -45,4 +45,18 @@ inline constexpr uint16_t discrete_input_reg(size_t button) {
     return static_cast<uint16_t>(kDiscInputBase + button);
 }
 
+/// Per-property bits in the lvgl_ui_task notification value (one bit per button per group).
+inline constexpr uint32_t kDirtyEnabled = 1u << 0;
+inline constexpr uint32_t kDirtyColor = 1u << 8;
+inline constexpr uint32_t kDirtyLabel = 1u << 16;
+
+inline constexpr uint32_t kDirtyAll =
+    ((1u << kButtonCount) - 1u) | (((1u << kButtonCount) - 1u) << 8) |
+    (((1u << kButtonCount) - 1u) << 16);
+
+static_assert(kButtonCount <= 8, "dirty groups use 8 bits per property");
+static_assert((kDirtyEnabled << (kButtonCount - 1)) < (1u << 8), "kDirtyEnabled span");
+static_assert((kDirtyColor << (kButtonCount - 1)) < (1u << 16), "kDirtyColor span");
+static_assert((kDirtyLabel << (kButtonCount - 1)) < (1u << 24), "kDirtyLabel span");
+
 } // namespace panel

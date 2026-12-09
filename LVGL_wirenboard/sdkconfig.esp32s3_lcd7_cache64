@@ -3053,11 +3053,6 @@ CONFIG_ESP_LCD_TOUCH_MAX_BUTTONS=1
 # end of ESP LV Adapter
 
 #
-# ESP LVGL PORT
-#
-# end of ESP LVGL PORT
-
-#
 # mmap file support format
 #
 # default:

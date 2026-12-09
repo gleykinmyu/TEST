@@ -14,10 +14,6 @@ void wb_master_activity_note(const int64_t mono_us) {
     g_last_us.store(mono_us, std::memory_order_release);
 }
 
-int64_t wb_master_activity_last_us() {
-    return g_last_us.load(std::memory_order_acquire);
-}
-
 WbCommState wb_master_activity_state(const int64_t now_us, const int64_t timeout_us) {
     const int64_t last = g_last_us.load(std::memory_order_acquire);
     if (last < 0) {
