@@ -8,9 +8,20 @@ set(PANEL_COMMON_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/common)
 set(PANEL_TEST_EXAMPLE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/example_test)
 set(PANEL_MECH_EXAMPLE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/example_mech)
 
+find_package(Threads REQUIRED)
+
+add_library(panel_esp_cb
+    ${PANEL_COMMON_DIR}/mb/esp_mb_callbacks.cpp
+    esp_mb_glue_stub.cpp
+)
+target_include_directories(panel_esp_cb PUBLIC ${PANEL_COMMON_DIR})
+target_include_directories(panel_esp_cb BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/esp_stub)
+target_compile_options(panel_esp_cb PRIVATE -UNDEBUG)
+
 add_library(panel_core
     ${PANEL_COMMON_DIR}/mb/utf8_label.cpp
     ${PANEL_COMMON_DIR}/mb/mb_areas.cpp
+    ${PANEL_COMMON_DIR}/mb/register_access.cpp
     ${PANEL_COMMON_DIR}/mb/wb_master_activity.cpp
     ${PANEL_TEST_EXAMPLE_DIR}/mb/test_model.cpp
     ${PANEL_MECH_EXAMPLE_DIR}/mb/mech_model.cpp
@@ -40,8 +51,10 @@ add_executable(panel_tests
     test_mb_areas.cpp
     test_bank_new.cpp
     test_mech_regs.cpp
+    test_register_access.cpp
+    test_esp_mb_callbacks.cpp
 )
-target_link_libraries(panel_tests PRIVATE panel_core)
+target_link_libraries(panel_tests PRIVATE panel_core panel_esp_cb Threads::Threads)
 target_include_directories(panel_tests PRIVATE
     ${PANEL_TEST_EXAMPLE_DIR}/mb
     ${PANEL_MECH_EXAMPLE_DIR}/mb

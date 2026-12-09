@@ -16,7 +16,6 @@ public:
 
 #ifdef PANEL_REG_LOCK_TEST
 int reg_lock_depth_for_test();
-bool reg_lock_held_for_test();
 #endif
 
 } // namespace panel

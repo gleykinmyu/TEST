@@ -1,5 +1,6 @@
 #include "mb/bank.h"
 #include "mb/mb_areas.h"
+#include "mb/register_access.h"
 #include "ui/palette.h"
 #include "mb/reg_lock.h"
 #include "mb_registrar.h"
@@ -66,7 +67,7 @@ int test_initial_dirty() {
 }
 
 int test_storage_sizes() {
-    static_assert(panel::ButtonBank<4>::kDiscreteStorage == panel::discrete_storage_bytes(4));
+    static_assert(panel::ButtonBank<4>::kDiscreteStorage == panel::bit_storage_bytes(4));
     static_assert(LabelBank<2>::kDiscreteStorage == 0);
     return 0;
 }
@@ -114,7 +115,9 @@ int test_register_mb_and_no_addr() {
 }
 
 void route_write(panel::TestRegistrar& reg, uint16_t start, uint16_t rel, uint16_t qty) {
-    assert(reg.table().route_holding_write(static_cast<uint16_t>(start + rel), qty));
+    std::vector<uint16_t> buf(qty, 0);
+    assert(reg.access().holding(static_cast<uint16_t>(start + rel), qty, buf.data(),
+                                panel::Access::Write) == panel::Result::Ok);
 }
 
 int test_route_holding_dirty() {
@@ -159,6 +162,20 @@ int test_route_holding_dirty() {
     route_write(reg, 500, panel::ButtonBank<4>::offset<panel::Enabled>(), 1);
     route_write(reg, 500, panel::ButtonBank<4>::offset<panel::Color>() + 2, 1);
     assert(bank.dirty().any());
+
+    struct BReg : panel::RegisterField<1> {};
+    struct BBlk : panel::BlockField<2> {};
+    using BlockHoldingBank =
+        panel::Bank<3, panel::Holding<BReg, BBlk>, panel::Input<>, panel::Discrete<>,
+                    panel::Coils<>>;
+    BlockHoldingBank blk_bank;
+    reg.reset();
+    assert(blk_bank.register_mb(reg, 800));
+    blk_bank.dirty().take([](size_t) {});
+    route_write(reg, 800, BlockHoldingBank::offset<BBlk>(), 1);
+    touched.clear();
+    blk_bank.dirty().take([&](size_t i) { touched.push_back(i); });
+    assert(touched.size() == 3);
     return 0;
 }
 

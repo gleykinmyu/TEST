@@ -27,4 +27,7 @@ struct Input {};
 template<class... F>
 struct Discrete {};
 
+template<class... F>
+struct Coils {};
+
 } // namespace panel

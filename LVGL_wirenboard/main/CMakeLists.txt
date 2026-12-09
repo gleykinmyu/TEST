@@ -13,6 +13,9 @@ endif()
 set(COMMON_SRCS
     common/board_driver.cpp
     common/mb/modbus.cpp
+    common/mb/esp_mb_callbacks.cpp
+    common/mb/register_access.cpp
+    common/mb/reg_lock.cpp
     common/mb/mb_areas.cpp
     common/mb/utf8_label.cpp
     common/mb/wb_master_activity.cpp

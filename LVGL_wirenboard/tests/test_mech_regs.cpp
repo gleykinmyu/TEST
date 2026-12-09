@@ -1,5 +1,6 @@
 #include "mb/mb_areas.h"
 #include "mb/reg_lock.h"
+#include "mb/register_access.h"
 #include "mb_registrar.h"
 #include "mech_model.h"
 #include "ui/button/button_bank.h"
@@ -85,7 +86,8 @@ int test_dirty_routing() {
     assert(bank.register_mb(reg, 0, 100, 0));
 
     bank.dirty().take([](size_t) {});
-    assert(reg.table().route_holding_write(0, 1));
+    uint16_t zero = 0;
+    assert(reg.access().holding(0, 1, &zero, panel::Access::Write) == panel::Result::Ok);
     assert(bank.dirty().any());
     std::vector<size_t> touched;
     bank.dirty().take([&](size_t i) { touched.push_back(i); });
@@ -102,8 +104,10 @@ int test_large_led_bank() {
     static_assert(panel::DirtyMask<40>::kWords == 2);
 
     bank.dirty().take([](size_t) {});
-    assert(reg.table().route_holding_write(
-        static_cast<uint16_t>(3000 + panel::LedBank<40>::offset<panel::State>() + 35), 1));
+    uint16_t v = 0;
+    assert(reg.access().holding(
+               static_cast<uint16_t>(3000 + panel::LedBank<40>::offset<panel::State>() + 35), 1,
+               &v, panel::Access::Write) == panel::Result::Ok);
     size_t hits = 0;
     bank.dirty().take([&](size_t i) {
         assert(i == 35);

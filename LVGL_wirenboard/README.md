@@ -32,7 +32,7 @@
 
 Выбор: CMake `PANEL_EXAMPLE`; в `platformio.ini` — `board_build.cmake_extra_args = -DPANEL_EXAMPLE=…` (`main/CMakeLists.txt` собирает `common` + один каталог примера).
 
-Карты регистров (`map_version` **2**) — [docs/register_map.md](docs/register_map.md). Запись holding — поведение **ESP-Modbus** без дополнительной политики; отображение — в [architecture.md](docs/architecture.md).
+Карты регистров (`map_version` **2**) — [docs/register_map.md](docs/register_map.md). Память регистров — **`RegisterAccess`** (общий слой), на устройстве — адаптер **esp-modbus**; отображение и dirty — в [architecture.md](docs/architecture.md).
 
 ## Сборка и прошивка
 
@@ -71,7 +71,7 @@ ctest --test-dir tests/build --output-on-failure
 | Старт | `app` / `app_mech` | стартовое сообщение примера |
 | Дисплей | `board` | `Waveshare RGB LCD + esp_lv_adapter ready PCLK=… Hz bounce_px=…` |
 | Modbus | `esp_mb_slave` | `esp-modbus slave uid=17 UART1 …` |
-| Каждые 5 s | `esp_mb_slave` | `heap int free=… min=… spiram free=… min=… rsp=… exc=…` |
+| Каждые 5 s | `esp_mb_slave` | `heap int free=… min=… spiram free=… min=… reg_ok=… reg_err=…` — счётчики регистровых callbacks (см. [architecture.md](docs/architecture.md)), не число RTU-ответов |
 
 Верхняя строка UI: «Ожидание WB» → зелёная «Обмен с WB» после кадра к id 17 → красная «Нет опроса WB» после **3 s** без опроса (`ui_config::kWbCommTimeoutMs`).
 
@@ -102,7 +102,7 @@ ctest --test-dir tests/build --output-on-failure
 
 ## Структура репозитория
 
-- `main/common/` — `board_driver`, `mb/` (`bank.h`, `field.h`, `dirty.h`, `device_info.h`, `mb_areas.*`, `modbus.hpp`, `modbus.cpp`, `reg_lock.h`, `utf8_label.*`), `ui/` (`props.h`, `palette.h`, `ui_task.*`, `button/`, `label/`, `led/`, `lvgl_comm_indicator.*`)
+- `main/common/` — `board_driver`, `mb/` (`bank.h`, `field.h`, `dirty.h`, `device_info.h`, `mb_areas.*`, `register_access.*`, `esp_mb_callbacks.cpp`, `modbus.hpp`, `modbus.cpp`, `reg_lock.h`, `reg_lock.cpp`, `utf8_label.*`), `ui/` (`props.h`, `palette.h`, `ui_task.*`, `button/`, `label/`, `led/`, `lvgl_comm_indicator.*`)
 - `main/example_test/` — `app_main.cpp`, `app_config.h`, `mb/test_model.*`, `ui/test_screen.*`
 - `main/example_mech/` — `app_main.cpp`, `app_config.h`, `mb/mech_model.*`, `ui/mech_screen.*`, `ui/mech_card.*`
 - `main/CMakeLists.txt` — include root **`common`**

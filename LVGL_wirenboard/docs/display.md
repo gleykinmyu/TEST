@@ -26,6 +26,6 @@
 
 - Раскладка экрана: классы `ui::TestScreen` / `ui::MechScreen` (`main/example_*/ui/`), `ui_task_start(screen, modbus)` (`main/common/ui/ui_task.cpp`); виджеты — `main/common/ui/{button,label,led}/`.
 - Строка связи с WB — `main/common/ui/lvgl_comm_indicator.*` (высота `app_config::kCommBarHeight` = 30 px).
-- Обновление LVGL: после FC06/FC16 `panel::Modbus::notify_ui`; `ui_task` берёт display-lock, `dirty().take()` на экране, `update()` виджетов (чтение регистров под `RegGuard` → `Modbus::instance().lock()`, LVGL после unlock). Таймаут `ui_config::kLvglSyncIntervalMs` (**300 ms**) — пробуждение и `CommIndicator`.
+- Обновление LVGL: после записи holding/coils по Modbus (`WriteHook` → `panel::Modbus::notify_ui`) и после локальной `set_and_mark` + `notify_ui` из UI; `ui_task` берёт display-lock, `dirty().take()` на экране, `update()` виджетов (чтение регистров под `RegGuard` → общая mutex `reg_lock()` / `reg_unlock()`, LVGL после unlock). Таймаут `ui_config::kLvglSyncIntervalMs` (**300 ms**) — пробуждение и `CommIndicator`.
 
 Эксперимент с другим PCLK: `-DAPP_LCD_PCLK_HZ=<Hz>` в `build_flags` env PlatformIO (см. комментарий в `waveshare_rgb_lcd_port.h`).
