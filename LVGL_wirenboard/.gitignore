@@ -1,6 +1,6 @@
-shared/build/
-shared/build-host/
-shared/*.exe
+tests/build/
+tests/build-host/
+tests/*.exe
 .pio/
 build/
 sdkconfig

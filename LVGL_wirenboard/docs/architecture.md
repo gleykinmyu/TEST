@@ -1,20 +1,33 @@
 # Архитектура прошивки
 
-Сборка: **PlatformIO** `esp32s3_lcd7_cache64`, плата **Waveshare ESP32-S3-Touch-LCD-7**, Modbus RTU — **esp-modbus 2.1.4** (`main/idf_component.yml`).
+Сборка: **PlatformIO** (`esp32s3_lcd7_cache64` → `example_test`, `esp32s3_lcd7_mech` → `example_mech`), плата **Waveshare ESP32-S3-Touch-LCD-7**, Modbus RTU — **esp-modbus 2.1.4** (`main/idf_component.yml`).
 
 ## Компоненты
 
 | Слой | Каталог / модуль | Назначение |
 |------|------------------|------------|
-| UI | `main/widgets/button.*`, `main/lvgl_comm_indicator.*` | Кнопки 3×2, индикатор опроса WB |
+| UI | `main/common/ui/{button,label,led}.*`, `lvgl_comm_indicator.*`, `palette.h` | Виджеты LVGL; чтение через `ButtonView` / `LabelView` / `LedView` и dirty-маски |
 | LVGL 9 | managed `espressif/esp_lvgl_adapter` | RGB, тач, `esp_lv_adapter_lock` |
 | Панель | `components/waveshare_rgb_lcd_port/` | RGB LCD + GT911 |
 | Шрифт | `components/panel_font/` | `lv_font_panel_ui_20` |
-| Общая логика | `shared/` + `components/panel_shared/` | `Registers` (SoA), `modbus_rules`, UTF-8 метки, `wb_master_activity`; тесты на ПК |
-| Modbus | `main/modbus_device.*` | `mbc_slave_create_serial`, 3 дескриптора областей, обёртки FC02/03/04/06/16; **FC23** удалён из таблицы handlers (`mbc_delete_handler`) |
-| Приложение | `main/app_main.cpp` | `display_init`, `modbus_device::start`, `lvgl_ui_task` |
+| Регистры | `main/common/mb/{register_map,banks,reg_format,reg_lock,utf8_label}.*` | `RegisterMap`, банки SoA, сегменты Flag/ColorIndex/Text/Reserved, `reg_mutex` |
+| Modbus slave | `main/common/mb/modbus_slave.*` | `mbc_slave_create_serial`, дескрипторы по областям карты, обёртки FC02/03/04/06/16; **FC23** удалён (`mbc_delete_handler`) |
+| Дисплей / UART | `main/common/board_driver.*` | `display_init`, константы GPIO RS-485 |
+| Пример | `main/example_test/` или `main/example_mech/` | `app_main.cpp`, `app_config.h`, `mb/*_regs.*` — карта, раскладка UI, `modbus_slave::start` |
 
-Память регистров — единая структура `panel::Registers` (`shared/include/registers.h`): `HoldingRegs`, `InputRegs`, байт дискретов + guard; смещения полей зафиксированы `static_assert` / `offsetof`.
+Зависимости: **`common/ui` → `common/mb`** (UI не тянет esp-modbus напрямую, кроме `reg_mutex` / уведомления через `modbus_slave.hpp`).
+
+## Банки регистров (SoA)
+
+| Банк | Holding | Input | Discrete |
+|------|---------|-------|----------|
+| `ButtonBank<N>` | `enabled[N]`, `color[N]`, `label[N][32]` | `click_count[N]` | `pressed`: хранение `bits/8+2` Б, в дескрипторе `(N+7)/8` Б |
+| `LabelBank<N>` | `color[N]`, `text[N][32]` | — | — |
+| `LedBank<N>` | `color[N]`, `state[N]` | — | — |
+
+Одна **область** esp-modbus на банк и тип регистров → один `mbc_slave_set_descriptor`. **N ≤ 32**. Банки и статические структуры карты примера должны иметь **статическое время жизни** (указатели в дескрипторах).
+
+`RegisterMap`: до **8** областей на тип (holding/input/discrete), проверка пересечений (discrete — по байтовому покрытию esp-modbus), граница адресов **65536**. Политика PDU — в `register_map.cpp` (см. [register_map.md](register_map.md)).
 
 ## Поток данных
 
@@ -26,30 +39,29 @@ flowchart TB
   subgraph esp [ESP32-S3]
     MB[esp-modbus slave]
     W[panel_wrap_fc*]
-    R[panel::Registers]
+    M[panel::RegisterMap]
     E[mb_event_task]
     UI[lvgl_ui_task core 1 pri 4]
-    B[Button x6]
     ADP[esp_lvgl_adapter core 1]
     C[CommIndicator]
     T[GT911 touch]
   end
   WB -->|UART1 115200 8N2 id 17| MB
-  MB --> W --> R
+  MB --> W --> M
   W -->|uid=17| A[wb_master_activity_note]
   MB -->|register events| E
-  W -->|holding_dirty_bits xTaskNotify eSetBits| UI
+  W -->|commit_write dirty + notify_ui| UI
   E -->|drain queue only| E
   T --> ADP
-  UI -->|lock| B
+  UI -->|display lock then apply| Widgets
   UI --> C
-  B --> R
   ADP --> LCD[RGB 800x480]
 ```
 
-1. **Master → регистры:** esp-modbus принимает кадр. Обёртки вызывают `modbus_rules` (pre-check / нормализация FC06 enabled / разворот FC16 метки), затем стандартный handler стека. Запросы к slave **17** отмечают активность WB; **broadcast (uid 0)** — тихий отказ без записи.
-2. **Запись holding → UI:** после успешного стандартного handler обёртки FC06/FC16 вызывают `panel::holding_dirty_bits(offset, count)` и `xTaskNotify(eSetBits)` в `lvgl_ui_task`. Сравнения со старыми значениями нет — бит dirty всегда выставляется (повторная запись того же значения снова перерисует только это свойство). Цикл UI: `xTaskNotifyWait` (таймаут `kLvglSyncIntervalMs` = 300 ms, в т.ч. для `CommIndicator::sync_state` не чаще 300 ms), затем `Button::apply(dirty)` — читает под `std::lock_guard lock(modbus_device::reg_mutex)` только свойства с выставленными битами (`kDirtyEnabled` 0..5, `kDirtyColor` 8..13, `kDirtyLabel` 16..21) и обновляет LVGL. После `create()` — `apply(kDirtyAll)`.
-3. **Тач → master:** нажатие выставляет бит discrete (если enabled); отпускание сбрасывает; клик увеличивает `click_count` в input registers. Master читает FC02 и FC04.
+1. **Master → регистры:** esp-modbus принимает кадр. Обёртки вызывают `RegisterMap::prepare_write_*`, стандартный handler стека, затем `commit_write`. Запросы к slave **17** отмечают активность WB; **broadcast (uid 0)** — тихий отказ без записи (как раньше).
+2. **Запись holding → UI:** после успешной записи `commit_write` делает `fetch_or` в dirty-маски сегмента (бит = индекс компонента), вызывает хук сегмента (для **Enabled**: сброс **Pressed** вне лока std-обработчика, под `reg_mutex`), затем `modbus_slave::notify_ui()` (`xTaskNotify`). **LVGL не вызывается под `reg_mutex`.**
+3. **Цикл UI:** при `any(dirty)` — `esp_lv_adapter_lock`, затем `take()` (exchange) по банкам и `Button::apply` / `Label::apply` / `Led::apply`; при неудаче display-lock маски не снимаются, self-notify. Таймаут `kLvglSyncIntervalMs` (**300 ms**) — пробуждение и `CommIndicator`. Очередь событий esp-modbus **только дренируется** в `mb_events`; источник UI-уведомлений — обёртки FC06/FC16.
+4. **Тач → master:** press/release/click через `ButtonView`; discrete и `click_count` обновляются под `reg_mutex`.
 
 ## Задачи и ядра
 
@@ -57,38 +69,49 @@ flowchart TB
 |-----------------|------|------------|
 | `lvgl_ui_task` | 1 | priority **4** |
 | `esp_lvgl_adapter` worker | 1 | `task_core_id = 1` (`board_driver.cpp`) |
-| `mb_events` | 0 | priority **5**, только слив очереди `mbc_slave_get_param_info` (отключить нельзя: переполнение блокирует задачу Modbus) |
-| esp-modbus slave | — | внутренняя задача стека; UART1 в `modbus_device::start` |
+| `mb_events` | 0 | priority **5**, только слив очереди `mbc_slave_get_param_info` |
+| esp-modbus slave | — | внутренняя задача стека; UART1 в `modbus_slave::start` |
 
-Синхронизация с регистрами: `std::lock_guard` над `modbus_device::reg_mutex` (BasicLockable-адаптер `mbc_slave_lock` / `mbc_slave_unlock`).
+Синхронизация регистров: `panel::reg_mutex` (`reg_lock.h`), BasicLockable для `mbc_slave_lock` / `mbc_slave_unlock`.
 
 ## RS-485 и WB
 
 | Параметр | Значение |
 |----------|----------|
-| Baud | `APP_RS485_BAUD=115200` → `app_config::kUartBaud` |
+| Baud | `APP_RS485_BAUD=115200` → `app_config::kUartBaud` (в каждом `example_*/app_config.h`) |
 | Формат | 8N2 |
 | Slave ID | **17** |
-| GPIO | TX **16**, RX **15**, UART **1** |
+| GPIO | TX **16**, RX **15**, UART **1** (`board_driver.hpp`) |
 | Переопределение baud | `build_flags = -DAPP_RS485_BAUD=...` |
 
-`guard_interval_us` в шаблоне WB: **350** @ 115200. Оценка T3.5: `app_config::kModbusT35Us(baud)`.
+`guard_interval_us` в шаблоне WB: **350** @ 115200. T3.5: `app_config::kModbusT35Us(baud)`.
 
-## Как добавить новый LVGL-компонент
+## Как создать новый пример
 
-1. **Память:** расширить `HoldingRegs` / `InputRegs` в `registers.h` — только в свободном/`reserved` пространстве, **не сдвигая** существующие PDU-адреса; добавить `static_assert` на `offsetof` и `kHoldingRegCount` / `kInputRegCount`.
-2. **Карта:** константы PDU в `modbus_map.h`; при необходимости — новая группа dirty-битов (`kDirty*` с шагом 8 на свойство, до 8 кнопок на группу). Функция `holding_dirty_bits()` в `modbus_rules.cpp` должна маппить диапазон holding на эти биты; обёртка FC06/FC16 после успешной записи вызывает `notify_ui(holding_dirty_bits(...))`.
-3. **Виджет:** `main/widgets/<имя>.{hpp,cpp}` с `(panel::Registers&, index)`, методы `create()` / `apply(uint32_t dirty)`; кэша отображения нет — в `apply` читать только поля, чьи биты есть в `dirty`, под `std::lock_guard lock(modbus_device::reg_mutex)`; тач/клики — там же.
-4. **Сборка UI:** экземпляры в `lvgl_ui_task`, после `create()` — `apply(kDirtyAll)`; в цикле — `apply(dirty)` из уведомления (биты накапливаются в `xTaskNotifyWait`).
-5. Движок протокола (**esp-modbus**) не меняется — только дескриптор области и обёртки при новых FC.
+1. Каталог `main/example_X/`: `app_main.cpp`, `app_config.h`, `mb/X_regs.{h,cpp}`.
+2. В `X_regs`: статические банки / области, `X_regs_init(boot_id)`, `X_regs_build_map(RegisterMap&)` — `add_holding` / `add_input` / `add_discrete` или `ButtonBank::add_to` / `LabelBank::add_to` / `LedBank::add_to` с базовыми PDU-адресами.
+3. В `app_main`: `board::display_init()`, сборка `RegisterMap`, `modbus_slave::start(cfg, map)`, `modbus_slave::set_ui_task`, виджеты `Button` / `Label` / `Led` с `(bank, idx)`, цикл UI как в `example_mech/app_main.cpp` (lock → `take` → `apply`).
+4. `platformio.ini`: env с `board_build.cmake_extra_args = -DPANEL_EXAMPLE=example_X`.
+5. При host-тестах карты — добавить `X_regs.cpp` в `tests/CMakeLists.txt` (по образцу `test_regs` / `mech_regs`).
+
+Include root CMake остаётся `main/common`; заголовки примера — `"mb/X_regs.h"` из `app_main.cpp`.
+
+## Частные (не обобщённые) решения
+
+- **example_test:** legacy-монолит `Registers` + `ButtonView` над своими массивами, сегменты **Reserved** и **legacy_tail** @224; `multi_numeric == false` (смешанный FC06 enabled+color → **0x02**).
+- **example_mech:** `SystemInputRegs` (input 0..2) отдельным дескриптором от `ButtonBank` click (3..6) — один FC03/04 на 0..6 отвергается **0x02**; задокументировано в [register_map.md](register_map.md). У банков `multi_numeric == true`.
+- UI-цикл и геометрия экрана **дублируются** в `app_main.cpp` каждого примера.
+- `app_config.h` **дублируется** (slave id, baud, таймауты).
+- `multi_numeric` задаётся **на область** holding (`HoldingRegion`).
+- Одна палитра **8** цветов (`kColorCount`) для всех компонентов; один шрифт **`lv_font_panel_ui_20`**.
 
 ## Удалённый legacy-код
 
-Собственный Modbus-движок (`modbus_register_server`, `modbus_rtu`), `ButtonModel`, `modbus_esp_slave`, `lvgl_button_view`, `ui_sync_*`, диагностика дисплея (`display_diag`, `framebuffer_trace`, `BSP_STUB`), — вынесены; актуальны `registers` + `modbus_device` + `widgets/button`.
+Собственный Modbus-движок, `ButtonModel`, старые пути `main/mb/registers.h` как единственная карта, `modbus_device`, `lvgl_button_view`, `ui_sync_*` — заменены схемой `common` + примеры; детали PDU для учебной панели сохранены в `example_test/mb/test_regs.*`.
 
 ## См. также
 
-- [register_map.md](register_map.md) — PDU и исключения
+- [register_map.md](register_map.md) — PDU и карты примеров
 - [display.md](display.md) — RGB/LVGL
 - [hw_test_plan.md](hw_test_plan.md) — проверка на железе с WB
 - [../README.md](../README.md) — сборка

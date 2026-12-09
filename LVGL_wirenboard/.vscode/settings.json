@@ -1,5 +1,5 @@
 {
-    "cmake.sourceDirectory": "D:/GitHub/TEST/LVGL_wirenboard/shared",
+    "cmake.sourceDirectory": "D:/GitHub/TEST/LVGL_wirenboard/tests",
 
     "C_Cpp.intelliSenseEngine": "disabled",
     "clangd.path": "clangd",

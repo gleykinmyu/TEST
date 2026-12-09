@@ -1,13 +1,36 @@
-set(MAIN_SRCS
-    app_main.cpp
-    board_driver.cpp
-    lvgl_comm_indicator.cpp
-    modbus_device.cpp
-    widgets/button.cpp
+if(NOT DEFINED PANEL_EXAMPLE)
+    set(PANEL_EXAMPLE example_test)
+endif()
+
+set(PANEL_EXAMPLE_DIR ${CMAKE_CURRENT_LIST_DIR}/${PANEL_EXAMPLE})
+
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    if(NOT EXISTS "${PANEL_EXAMPLE_DIR}/app_main.cpp")
+        message(FATAL_ERROR "PANEL_EXAMPLE '${PANEL_EXAMPLE}' has no app_main.cpp")
+    endif()
+endif()
+
+set(COMMON_SRCS
+    common/board_driver.cpp
+    common/mb/modbus_slave.cpp
+    common/mb/utf8_label.cpp
+    common/mb/register_map.cpp
+    common/mb/banks.cpp
+    common/mb/wb_master_activity.cpp
+    common/ui/button.cpp
+    common/ui/label.cpp
+    common/ui/led.cpp
+    common/ui/lvgl_comm_indicator.cpp
 )
 
+# ESP-IDF also evaluates this file in script mode, where CONFIGURE_DEPENDS is rejected.
+if(CMAKE_SCRIPT_MODE_FILE)
+    file(GLOB_RECURSE EXAMPLE_SRCS "${PANEL_EXAMPLE_DIR}/*.cpp")
+else()
+    file(GLOB_RECURSE EXAMPLE_SRCS CONFIGURE_DEPENDS "${PANEL_EXAMPLE_DIR}/*.cpp")
+endif()
+
 set(MAIN_REQUIRES
-    panel_shared
     panel_font
     waveshare_rgb_lcd_port
     driver
@@ -19,9 +42,10 @@ set(MAIN_REQUIRES
 
 idf_component_register(
     SRCS
-        ${MAIN_SRCS}
+        ${COMMON_SRCS}
+        ${EXAMPLE_SRCS}
     INCLUDE_DIRS
-        .
+        common
     REQUIRES
         ${MAIN_REQUIRES}
 )
