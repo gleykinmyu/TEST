@@ -12,15 +12,15 @@ endif()
 
 set(COMMON_SRCS
     common/board_driver.cpp
-    common/mb/modbus_slave.cpp
+    common/mb/modbus.cpp
+    common/mb/mb_areas.cpp
     common/mb/utf8_label.cpp
-    common/mb/register_map.cpp
-    common/mb/banks.cpp
     common/mb/wb_master_activity.cpp
-    common/ui/button.cpp
-    common/ui/label.cpp
-    common/ui/led.cpp
+    common/ui/button/button.cpp
+    common/ui/label/label.cpp
+    common/ui/led/led.cpp
     common/ui/lvgl_comm_indicator.cpp
+    common/ui/ui_task.cpp
 )
 
 # ESP-IDF also evaluates this file in script mode, where CONFIGURE_DEPENDS is rejected.
@@ -46,6 +46,9 @@ idf_component_register(
         ${EXAMPLE_SRCS}
     INCLUDE_DIRS
         common
+        ${PANEL_EXAMPLE_DIR}
+        ${PANEL_EXAMPLE_DIR}/mb
+        ${PANEL_EXAMPLE_DIR}/ui
     REQUIRES
         ${MAIN_REQUIRES}
 )

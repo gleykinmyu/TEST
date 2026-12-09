@@ -1,10 +1,10 @@
 #pragma once
 
-#include "mb/reg_format.h"
-
 #include <cstdint>
 
 namespace panel {
+
+inline constexpr uint8_t kColorCount = 8;
 
 struct PaletteColor {
     uint8_t r;
@@ -12,7 +12,7 @@ struct PaletteColor {
     uint8_t b;
 };
 
-inline constexpr PaletteColor kPalette[8] = {
+inline constexpr PaletteColor kPalette[kColorCount] = {
     {0x33, 0x99, 0xFF},
     {0x4C, 0xAF, 0x50},
     {0xFF, 0xC1, 0x07},
@@ -23,7 +23,10 @@ inline constexpr PaletteColor kPalette[8] = {
     {0x60, 0x7D, 0x8B},
 };
 
-inline constexpr uint8_t kPaletteCount = 8;
-static_assert(kPaletteCount == kColorCount, "palette must cover every register color index");
+// Out-of-range Modbus color index maps to palette[0].
+inline constexpr PaletteColor palette_color(uint16_t index) {
+    const uint8_t i = index < kColorCount ? static_cast<uint8_t>(index) : 0;
+    return kPalette[i];
+}
 
 } // namespace panel

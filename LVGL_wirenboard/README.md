@@ -1,6 +1,6 @@
 # LVGL Wiren Board teaching panel
 
-Прошивка ESP-IDF для **Waveshare ESP32-S3-Touch-LCD-7** и **Modbus RTU** (Wiren Board RS-485). Общий код — `main/common/` (Modbus, банки регистров, UI, дисплей); исполняемый пример выбирается при сборке (`example_test` или `example_mech`). Host unit-тесты — `tests/` (без ESP-IDF).
+Прошивка ESP-IDF для **Waveshare ESP32-S3-Touch-LCD-7** и **Modbus RTU** (Wiren Board RS-485). Общий код — `main/common/` (класс `panel::Modbus`, банки регистров, UI, дисплей); исполняемый пример выбирается при сборке (`example_test` или `example_mech`). Host unit-тесты — `tests/` (без ESP-IDF).
 
 ## Версии (фиксированные)
 
@@ -19,7 +19,7 @@
 | Плата | Waveshare ESP32-S3-Touch-LCD-7 (800×480 touch) |
 | UART RS-485 | **UART1**, TX **GPIO 16**, RX **GPIO 15** (`board_driver.hpp`) |
 | Линия | **115200**, **8N2**, slave ID **17** (`example_*/app_config.h`) |
-| Modbus | esp-modbus — единственный владелец UART1 (`common/mb/modbus_slave.cpp`) |
+| Modbus | esp-modbus — единственный владелец UART1 (`common/mb/modbus.cpp`) |
 
 Скорость: `build_flags = -DAPP_RS485_BAUD=<9600\|38400\|115200>`; согласовать с портом WB и `guard_interval_us` ([docs/architecture.md](docs/architecture.md)).
 
@@ -28,13 +28,15 @@
 | Env PlatformIO | Пример (`PANEL_EXAMPLE`) | Назначение |
 |----------------|--------------------------|------------|
 | **`esp32s3_lcd7_cache64`** (default) | `example_test` | Учебная панель 6 кнопок 3×2 |
-| **`esp32s3_lcd7_mech`** | `example_mech` | Два механизма ВВЕРХ/ВНИЗ (карта испытательная) |
+| **`esp32s3_lcd7_mech`** | `example_mech` | Два механизма ВВЕРХ/ВНИЗ (кнопки, подписи, LED) |
 
-Выбор: CMake-переменная `PANEL_EXAMPLE`; в `platformio.ini` — `board_build.cmake_extra_args = -DPANEL_EXAMPLE=…` (`main/CMakeLists.txt` собирает `common` + один каталог примера).
+Выбор: CMake `PANEL_EXAMPLE`; в `platformio.ini` — `board_build.cmake_extra_args = -DPANEL_EXAMPLE=…` (`main/CMakeLists.txt` собирает `common` + один каталог примера).
 
-Карта регистров **example_test** (кратко): holding **0..5** enabled, **6..11** color, метки **32+32×i** (FC16); input **0** map version, **1–2** BootId, **3..8** счётчики; discrete **0..5**. Подробно — [docs/register_map.md](docs/register_map.md). Карта **example_mech** — отдельный раздел там же.
+Карты регистров (`map_version` **2**) — [docs/register_map.md](docs/register_map.md). Запись holding — поведение **ESP-Modbus** без дополнительной политики; отображение — в [architecture.md](docs/architecture.md).
 
 ## Сборка и прошивка
+
+Собирайте **по одному env за раз** (общий каталог `managed_components`):
 
 ```bash
 python -m platformio run -e esp32s3_lcd7_cache64
@@ -47,11 +49,9 @@ pio device monitor
 
 **Размеры (отчёт сборки):** `esp32s3_lcd7_cache64` — RAM **17988** Б, Flash **729865** Б; `esp32s3_lcd7_mech` — RAM **17688** Б, Flash **724665** Б.
 
-Не запускать параллельно `pio run` для двух env — конфликт `managed_components`.
-
 ## Host unit-тесты
 
-CMake (`tests/CMakeLists.txt`), исполняемый файл **`panel_tests`** (`common/mb/*.cpp` + `example_test/mb/test_regs.cpp` + `example_mech/mb/mech_regs.cpp`, без `modbus_slave.cpp`):
+CMake (`tests/CMakeLists.txt`), исполняемый файл **`panel_tests`**: библиотека `panel_core` (`mb_areas.cpp`, `utf8_label.cpp`, `test_model.cpp`, `mech_model.cpp`, stubs) + тесты `tests/test_*.cpp` (`test_bank_new`, `test_mb_areas`, `test_modbus_rules`, `test_mech_regs`, …).
 
 ```bash
 cmake -S tests -B tests/build -G Ninja -DCMAKE_CXX_COMPILER=g++
@@ -59,7 +59,8 @@ cmake --build tests/build
 ctest --test-dir tests/build --output-on-failure
 ```
 
-На Windows при отсутствии CMake/Ninja в PATH: `C:\.platformio\packages\tool-cmake\bin`, `tool-ninja`, `C:\.platformio\penv\Scripts`.
+На Windows при отсутствии CMake/Ninja в PATH:  
+`C:\.platformio\packages\tool-cmake\bin`, `C:\.platformio\packages\tool-ninja`, при необходимости g++ из toolchain PlatformIO или MinGW.
 
 ## USB-логи
 
@@ -72,37 +73,41 @@ ctest --test-dir tests/build --output-on-failure
 | Modbus | `esp_mb_slave` | `esp-modbus slave uid=17 UART1 …` |
 | Каждые 5 s | `esp_mb_slave` | `heap int free=… min=… spiram free=… min=… rsp=… exc=…` |
 
-Верхняя строка UI: «Ожидание WB» → зелёная «Обмен с WB» после кадра к id 17 → красная «Нет опроса WB» после **3 s** без опроса (`kWbCommTimeoutMs`).
+Верхняя строка UI: «Ожидание WB» → зелёная «Обмен с WB» после кадра к id 17 → красная «Нет опроса WB» после **3 s** без опроса (`ui_config::kWbCommTimeoutMs`).
 
 ## Wiren Board
 
-1. Шаблон: `wirenboard/templates/config-LVGLPanelTeaching.json` (`LVGLPanelTeaching`, `guard_interval_us`: **350** @ 115200) — под **example_test**.
-2. Порт в `wb-mqtt-serial.conf` — пример в репозитории; `slave_id`: **17**.
-3. Пример правила: `wirenboard/rules/panel-example.js`.
+| Пример | Шаблон |
+|--------|--------|
+| example_test | `wirenboard/templates/config-LVGLPanelTeaching-r2.json` (`LVGLPanelTeaching-r2`, `guard_interval_us`: **350** @ 115200) |
+| example_mech | `wirenboard/templates/config-LVGLPanelMech-r1.json` (`LVGLPanelMech-r1`) |
 
-Аппаратные сценарии: **[docs/hw_test_plan.md](docs/hw_test_plan.md)**. **example_test** после рефакторинга требует повторной проверки на железе; **example_mech** — только сборка и host-тесты, аппарат не подтверждён.
+Правка шаблона: суффикс **-rN** в имени файла, `device_type` и `title` — см. [AGENTS.md](AGENTS.md).  
+Порт в `wb-mqtt-serial.conf` — пример в репозитории; `slave_id`: **17**. Пример правила: `wirenboard/rules/panel-example.js`.
+
+Аппаратные сценарии: **[docs/hw_test_plan.md](docs/hw_test_plan.md)**.
 
 ## Документация
 
 | Файл | Тема |
 |------|------|
-| [docs/architecture.md](docs/architecture.md) | Компоненты, банки, поток данных, новый пример |
-| [docs/register_map.md](docs/register_map.md) | Modbus PDU, карты примеров |
+| [docs/architecture.md](docs/architecture.md) | Банки, `Modbus`, UI, новый компонент |
+| [docs/register_map.md](docs/register_map.md) | PDU и карты примеров |
 | [docs/display.md](docs/display.md) | RGB / LVGL |
 | [docs/hw_test_plan.md](docs/hw_test_plan.md) | Чеклист с WB |
 
 ## UI
 
-800×480, шрифт **`lv_font_panel_ui_20`**, палитра **8** цветов (`kColorCount` в `common/mb/reg_format.h`, `common/ui/palette.h`). **example_test:** сетка 3×2, метки «Кнопка 1»..«6», отключённые кнопки — opacity 40%. Запись holding (FC06/FC16) → dirty-маски банка и `xTaskNotify` → `apply` без кэша (см. [docs/architecture.md](docs/architecture.md)).
+800×480, шрифт **`lv_font_panel_ui_20`**, палитра **8** цветов (`kColorCount` в `common/ui/palette.h`). **example_test:** сетка 3×2, метки «Кнопка 1»..«6», отключённые кнопки — opacity 40%. Запись holding → dirty → `ui_task` / `update()` ([docs/architecture.md](docs/architecture.md)).
 
 ## Структура репозитория
 
-- `main/common/` — `board_driver`, `mb/` (`register_map`, `banks`, `modbus_slave`, …), `ui/` (`button`, `label`, `led`, `lvgl_comm_indicator`, `palette.h`)
-- `main/example_test/` — `app_main.cpp`, `app_config.h`, `mb/test_regs.*`
-- `main/example_mech/` — `app_main.cpp`, `app_config.h`, `mb/mech_regs.*`
-- `main/CMakeLists.txt` — include root только **`common`**; файлы примера подключаются относительными путями из своего каталога
+- `main/common/` — `board_driver`, `mb/` (`bank.h`, `field.h`, `dirty.h`, `device_info.h`, `mb_areas.*`, `modbus.hpp`, `modbus.cpp`, `reg_lock.h`, `utf8_label.*`), `ui/` (`props.h`, `palette.h`, `ui_task.*`, `button/`, `label/`, `led/`, `lvgl_comm_indicator.*`)
+- `main/example_test/` — `app_main.cpp`, `app_config.h`, `mb/test_model.*`, `ui/test_screen.*`
+- `main/example_mech/` — `app_main.cpp`, `app_config.h`, `mb/mech_model.*`, `ui/mech_screen.*`, `ui/mech_card.*`
+- `main/CMakeLists.txt` — include root **`common`**
 - `tests/` — host unit-тесты + `CMakeLists.txt`
 - `components/` — LCD port, шрифт `panel_font`
-- `wirenboard/` — шаблон устройства и пример правила
+- `wirenboard/` — шаблоны устройств и пример правила
 
-Подключение из исходников примера: заголовки общего кода — `"mb/…"`, `"ui/…"`, `"board_driver.hpp"` (относительно `main/common`). Общий код **не** включает заголовки примеров.
+Подключение из примера: `"mb/…"`, `"ui/…"`, `"board_driver.hpp"`. Общий код не включает заголовки примеров.

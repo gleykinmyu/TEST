@@ -1,0 +1,423 @@
+{
+  "device_type": "LVGLPanelMech-r1",
+  "title": "LVGL Panel Mech -r1",
+  "device": {
+    "name": "LVGL Panel Mech",
+    "id": "lvgl-panel-mech",
+    "max_read_registers": 32,
+    "response_timeout_ms": 1000,
+    "guard_interval_us": 350,
+    "protocol": "modbus",
+    "max_reg_hole": 0,
+    "channels": [
+      {
+        "name": "map_version",
+        "type": "value",
+        "reg_type": "input",
+        "address": 0,
+        "readonly": true,
+        "read_period_ms": 500,
+        "group": "g_diagnostics"
+      },
+      {
+        "name": "boot_id",
+        "type": "value",
+        "reg_type": "input",
+        "address": 1,
+        "format": "u32",
+        "word_order": "big_endian",
+        "readonly": true,
+        "group": "g_diagnostics"
+      },
+      {
+        "name": "title_color_1",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 1000,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "title_1",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 1002,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "enabled_1",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 0,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "color_1",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 4,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "label_1",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 8,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "press_counter_1",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 100,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "input_1",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 0,
+        "readonly": true,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "led_color_1",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 2000,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "led_state_1",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2004,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "enabled_2",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 1,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "color_2",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 5,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "label_2",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 40,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "press_counter_2",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 101,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "input_2",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 1,
+        "readonly": true,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "led_color_2",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 2001,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "led_state_2",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2005,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_1"
+      },
+      {
+        "name": "title_color_2",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 1001,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "title_2",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 1034,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "enabled_3",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "color_3",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 6,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "label_3",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 72,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "press_counter_3",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 102,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "input_3",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 2,
+        "readonly": true,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "led_color_3",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 2002,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "led_state_3",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2006,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "enabled_4",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 3,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "color_4",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 7,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "label_4",
+        "type": "text",
+        "reg_type": "holding_multi",
+        "address": 104,
+        "format": "string",
+        "string_data_size": 32,
+        "word_order": "big_endian",
+        "readonly": false,
+        "read_period_ms": 3000,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "press_counter_4",
+        "type": "value",
+        "reg_type": "press_counter",
+        "address": 103,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "input_4",
+        "type": "switch",
+        "reg_type": "discrete",
+        "address": 3,
+        "readonly": true,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "led_color_4",
+        "type": "value",
+        "reg_type": "holding",
+        "address": 2003,
+        "min": 0,
+        "max": 7,
+        "group": "g_mech_2"
+      },
+      {
+        "name": "led_state_4",
+        "type": "switch",
+        "reg_type": "holding",
+        "address": 2007,
+        "on_value": 1,
+        "off_value": 0,
+        "group": "g_mech_2"
+      }
+    ],
+    "groups": [
+      {
+        "id": "g_mech_1",
+        "title": "g_mech_1",
+        "order": 1
+      },
+      {
+        "id": "g_mech_2",
+        "title": "g_mech_2",
+        "order": 2
+      },
+      {
+        "id": "g_diagnostics",
+        "title": "g_diagnostics",
+        "order": 3
+      }
+    ],
+    "translations": {
+      "ru": {
+        "title": "LVGL Panel Mech -r1",
+        "g_mech_1": "Механизм 1",
+        "g_mech_2": "Механизм 2",
+        "g_diagnostics": "Диагностика",
+        "title_color_1": "Цвет заголовка",
+        "title_1": "Заголовок",
+        "enabled_1": "Вверх: включена",
+        "color_1": "Вверх: цвет",
+        "label_1": "Вверх: подпись",
+        "press_counter_1": "Вверх: счётчик",
+        "input_1": "Вверх: нажата",
+        "led_color_1": "Вверх: цвет светодиода",
+        "led_state_1": "Вверх: светодиод",
+        "enabled_2": "Вниз: включена",
+        "color_2": "Вниз: цвет",
+        "label_2": "Вниз: подпись",
+        "press_counter_2": "Вниз: счётчик",
+        "input_2": "Вниз: нажата",
+        "led_color_2": "Вниз: цвет светодиода",
+        "led_state_2": "Вниз: светодиод",
+        "title_color_2": "Цвет заголовка",
+        "title_2": "Заголовок",
+        "enabled_3": "Вверх: включена",
+        "color_3": "Вверх: цвет",
+        "label_3": "Вверх: подпись",
+        "press_counter_3": "Вверх: счётчик",
+        "input_3": "Вверх: нажата",
+        "led_color_3": "Вверх: цвет светодиода",
+        "led_state_3": "Вверх: светодиод",
+        "enabled_4": "Вниз: включена",
+        "color_4": "Вниз: цвет",
+        "label_4": "Вниз: подпись",
+        "press_counter_4": "Вниз: счётчик",
+        "input_4": "Вниз: нажата",
+        "led_color_4": "Вниз: цвет светодиода",
+        "led_state_4": "Вниз: светодиод"
+      },
+      "en": {
+        "title": "LVGL Panel Mech -r1",
+        "g_mech_1": "Mechanism 1",
+        "g_mech_2": "Mechanism 2",
+        "g_diagnostics": "Diagnostics",
+        "title_color_1": "Title color",
+        "title_1": "Title",
+        "enabled_1": "Up: enabled",
+        "color_1": "Up: color",
+        "label_1": "Up: label",
+        "press_counter_1": "Up: counter",
+        "input_1": "Up: pressed",
+        "led_color_1": "Up: LED color",
+        "led_state_1": "Up: LED",
+        "enabled_2": "Down: enabled",
+        "color_2": "Down: color",
+        "label_2": "Down: label",
+        "press_counter_2": "Down: counter",
+        "input_2": "Down: pressed",
+        "led_color_2": "Down: LED color",
+        "led_state_2": "Down: LED",
+        "title_color_2": "Title color",
+        "title_2": "Title",
+        "enabled_3": "Up: enabled",
+        "color_3": "Up: color",
+        "label_3": "Up: label",
+        "press_counter_3": "Up: counter",
+        "input_3": "Up: pressed",
+        "led_color_3": "Up: LED color",
+        "led_state_3": "Up: LED",
+        "enabled_4": "Down: enabled",
+        "color_4": "Down: color",
+        "label_4": "Down: label",
+        "press_counter_4": "Down: counter",
+        "input_4": "Down: pressed",
+        "led_color_4": "Down: LED color",
+        "led_state_4": "Down: LED"
+      }
+    }
+  }
+}

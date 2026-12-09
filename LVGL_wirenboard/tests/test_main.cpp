@@ -5,7 +5,10 @@ extern int run_utf8_label_tests();
 extern int run_wb_master_activity_tests();
 extern int run_registers_tests();
 extern int run_modbus_rules_tests();
-extern int run_banks_tests();
+extern int run_dirty_mask_tests();
+extern int run_mb_areas_tests();
+extern int run_bank_new_tests();
+extern int run_mech_regs_tests();
 
 #define RUN(suite)                                                                                 \
     do {                                                                                           \
@@ -22,7 +25,10 @@ int main() {
     RUN(run_wb_master_activity_tests);
     RUN(run_registers_tests);
     RUN(run_modbus_rules_tests);
-    RUN(run_banks_tests);
+    RUN(run_dirty_mask_tests);
+    RUN(run_mb_areas_tests);
+    RUN(run_bank_new_tests);
+    RUN(run_mech_regs_tests);
     if (failures != 0) {
         std::fprintf(stderr, "%d test suite(s) failed\n", failures);
         return EXIT_FAILURE;

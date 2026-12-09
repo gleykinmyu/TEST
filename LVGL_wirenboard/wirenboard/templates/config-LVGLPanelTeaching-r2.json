@@ -1,6 +1,6 @@
 {
-  "device_type": "LVGLPanelTeaching",
-  "title": "LVGLPanelTeaching",
+  "device_type": "LVGLPanelTeaching-r2",
+  "title": "LVGL Panel Teaching -r2",
   "device": {
     "name": "LVGL Panel",
     "id": "lvgl-panel",
@@ -33,42 +33,42 @@
         "name": "press_counter_1",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 3,
+        "address": 100,
         "group": "g_button_1"
       },
       {
         "name": "press_counter_2",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 4,
+        "address": 101,
         "group": "g_button_2"
       },
       {
         "name": "press_counter_3",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 5,
+        "address": 102,
         "group": "g_button_3"
       },
       {
         "name": "press_counter_4",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 6,
+        "address": 103,
         "group": "g_button_4"
       },
       {
         "name": "press_counter_5",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 7,
+        "address": 104,
         "group": "g_button_5"
       },
       {
         "name": "press_counter_6",
         "type": "value",
         "reg_type": "press_counter",
-        "address": 8,
+        "address": 105,
         "group": "g_button_6"
       },
       {
@@ -93,7 +93,7 @@
         "name": "label_1",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 32,
+        "address": 12,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -195,7 +195,7 @@
         "name": "label_2",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 64,
+        "address": 44,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -207,7 +207,7 @@
         "name": "label_3",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 96,
+        "address": 76,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -219,7 +219,7 @@
         "name": "label_4",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 128,
+        "address": 108,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -231,7 +231,7 @@
         "name": "label_5",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 160,
+        "address": 140,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -243,7 +243,7 @@
         "name": "label_6",
         "type": "text",
         "reg_type": "holding_multi",
-        "address": 192,
+        "address": 172,
         "format": "string",
         "string_data_size": 32,
         "word_order": "big_endian",
@@ -339,6 +339,7 @@
     ],
     "translations": {
       "ru": {
+        "title": "LVGL Panel Teaching -r2",
         "g_button_1": "Кнопка 1",
         "g_button_2": "Кнопка 2",
         "g_button_3": "Кнопка 3",
@@ -348,6 +349,7 @@
         "g_diagnostics": "Диагностика"
       },
       "en": {
+        "title": "LVGL Panel Teaching -r2",
         "g_button_1": "Button 1",
         "g_button_2": "Button 2",
         "g_button_3": "Button 3",
