@@ -1,0 +1,19 @@
+# Clangd + PlatformIO ESP-IDF (xtensa-esp32s3).
+# After sdkconfig / component changes:
+#   python -m platformio run -t compiledb -e esp32s3_lcd7_cache64
+#   python tools/clangd_compile_db_fixup.py
+# --query-driver is set in .vscode/settings.json (not supported in this .clangd version).
+
+CompileFlags:
+  Add:
+    - -Wno-unknown-warning-option
+    - -Wno-unused-command-line-argument
+  Remove:
+    - -Werror=*
+
+Diagnostics:
+  UnusedIncludes: None
+  MissingIncludes: None
+
+Index:
+  Background: Build

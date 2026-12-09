@@ -1,3 +1,15 @@
 {
-    "cmake.sourceDirectory": "D:/GitHub/TEST/LVGL_wirenboard/shared"
+    "cmake.sourceDirectory": "D:/GitHub/TEST/LVGL_wirenboard/shared",
+
+    "C_Cpp.intelliSenseEngine": "disabled",
+    "clangd.path": "clangd",
+    "clangd.arguments": [
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu",
+        "--query-driver=C:/.platformio/packages/toolchain-xtensa-esp-elf/bin/*",
+        "--query-driver=xtensa-esp*",
+        "--compile-commands-dir=${workspaceFolder}"
+    ]
 }

@@ -1,0 +1,43 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "PlatformIO: Update compile_commands.json (Clangd)",
+            "type": "shell",
+            "command": "python",
+            "args": [
+                "-m",
+                "platformio",
+                "run",
+                "-t",
+                "compiledb",
+                "-e",
+                "esp32s3_lcd7_cache64"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Clangd: patch compile_commands.json",
+            "type": "shell",
+            "command": "python",
+            "args": ["tools/clangd_compile_db_fixup.py"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "PlatformIO: Update compile_commands.json (Clangd)",
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
