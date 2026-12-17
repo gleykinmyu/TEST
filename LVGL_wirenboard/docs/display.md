@@ -24,8 +24,9 @@
 
 ## UI
 
-- Раскладка экрана: классы `ui::TestScreen` / `ui::MechScreen` (`main/example_*/ui/`), `ui_task_start(screen, modbus)` (`main/common/ui/ui_task.cpp`); виджеты — `main/common/ui/{button,label,led}/`.
-- Строка связи с WB — `main/common/ui/lvgl_comm_indicator.*` (высота `app_config::kCommBarHeight` = 30 px).
-- Обновление LVGL: после записи holding/coils по Modbus (`WriteHook` → `panel::Modbus::notify_ui`) и после локальной `set_and_mark` + `notify_ui` из UI; `ui_task` берёт display-lock, `dirty().take()` на экране, `update()` виджетов (чтение регистров под `RegGuard` → общая mutex `reg_lock()` / `reg_unlock()`, LVGL после unlock). Таймаут `ui_config::kLvglSyncIntervalMs` (**300 ms**) — пробуждение и `CommIndicator`.
+- Раскладка экрана: `ui::TestScreen` / `ui::MechScreen` (`main/example_*/ui/`), контракт `UiApp`: `build` / `update` / `dirty` / **`tick`** → `ui_task_start` (`main/common/ui/ui_task.cpp`). Общие виджеты регистров — `main/common/ui/{button,label,led}/`.
+- **example_test:** нижняя полоса **`CommIndicator`** (`lvgl_comm_indicator.*`, высота `ui_config::kCommBarHeight` = **30** px); синхронизация в `TestScreen::tick`.
+- **example_mech:** нижний **`GlobalStatusBar`** (связь WB + строка ошибки от `CommandAckTracker`); классы раскладки — `motor_card`, `motor_limit_status`, `block_power_control`, `block_header`, `block_tab`, `tab_navigation`, `command_ack_tracker`, `mech_layout`, `mech_screen` — см. [mech_ui.md](mech_ui.md). Карточка мотора **120×340** px (`mech_layout.h`).
+- Обновление LVGL: после записи holding по Modbus (`WriteHook` → `notify_ui`) и после `set_and_mark` + `notify_ui` из тача; `ui_task` под display-lock вызывает `update()` при dirty и периодически **`tick()`** (`kCommSyncMinUs`, индикация связи **3 s** — `kWbCommTimeoutMs`). Регистры читаются под `RegGuard`; LVGL — после unlock. Пробуждение задачи: `kLvglSyncIntervalMs` (**300 ms**).
 
 Эксперимент с другим PCLK: `-DAPP_LCD_PCLK_HZ=<Hz>` в `build_flags` env PlatformIO (см. комментарий в `waveshare_rgb_lcd_port.h`).

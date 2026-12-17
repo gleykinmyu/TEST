@@ -29,6 +29,8 @@ public:
         lv_obj_add_event_cb(btn_, on_event, LV_EVENT_ALL, this);
     }
 
+    lv_obj_t* widget() const { return btn_; }
+
     void update() {
         bool enabled = false;
         uint16_t color = 0;

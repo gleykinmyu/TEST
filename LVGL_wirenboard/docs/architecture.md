@@ -7,7 +7,7 @@
 | Слой | Каталог / модуль | Назначение |
 |------|------------------|------------|
 | UI | `main/common/ui/{props.h,palette.h,ui_config.h,ui_task.*}`, `button/`, `label/`, `led/`, `lvgl_comm_indicator.*` | Шаблонные виджеты `ui::Button<B>` / `Label<B>` / `Led<B>` |
-| Экраны примеров | `main/example_test/ui/test_screen.*`, `main/example_mech/ui/{mech_screen.*,mech_card.*}` | `build` / `update` / `dirty`; передаются в `ui_task_start` |
+| Экраны примеров | `main/example_test/ui/test_screen.*`, `main/example_mech/ui/{mech_screen.*, motor_card.*, …}` | `build` / `update` / `dirty` / **`tick`**; `ui_task_start(UiApp, modbus)` |
 | LVGL 9 | managed `espressif/esp_lvgl_adapter` | RGB, тач, `esp_lv_adapter_lock` |
 | Панель | `components/waveshare_rgb_lcd_port/` | RGB LCD + GT911 |
 | Шрифт | `components/panel_font/` | `lv_font_panel_ui_20` |
@@ -104,7 +104,7 @@ flowchart TB
     BK[banks]
     UI[ui_task / Screen]
     ADP[esp_lvgl_adapter core 1]
-    C[CommIndicator]
+    C[Screen tick / CommIndicator]
     T[GT911 touch]
   end
   WB -->|UART1 115200 8N2 id 17| MB
@@ -119,7 +119,7 @@ flowchart TB
 
 1. **Master → банки:** esp-modbus вызывает наши callbacks; broadcast (**UID 0**) отсекается **до** `RegisterAccess` (память не меняется, `reg_ok`/`reg_err` не растут).
 2. **Запись holding/coils → UI:** dirty в `WriteSink`, затем один `notify_ui` из hook; **LVGL не под `RegGuard`.**
-3. **UI:** объект экрана (`TestScreen` / `MechScreen`): `build` / `update` / `dirty`; `ui_task_start(screen, modbus)`.
+3. **UI:** объект экрана (`TestScreen` / `MechScreen`): `build` / `update` / `dirty` / **`tick`**; `ui_task` вызывает `tick` по таймеру (`kCommSyncMinUs`) для индикации связи и (в mech) `CommandAckTracker`, без глобального `CommIndicator` в `ui_task`.
 4. **Тач:** под `RegGuard` — `Pressed`, `ClickCounter`; disabled не держит `Pressed` и не считает клики.
 
 ## Задачи и ядра
@@ -169,11 +169,12 @@ RS-485: baud `APP_RS485_BAUD`, 8N2, id **17**, TX **16**, RX **15**, UART **1**.
 ## Частные решения примеров
 
 - **example_test:** `TestModel` — `DeviceInfoBank` @ input **0**, `ButtonBank<6>`; holding **0..203**, click **100..105**; экран `ui::TestScreen`. Поведение записи — `RegisterAccess` + семантика UI (см. register_map).
-- **example_mech:** `MechModel` — те же device info, `ButtonBank<4>`, `LabelBank<2>` @ **1000**, `LedBank<4>` @ **2000**; `MechScreen` + `MechCard`.
+- **example_mech:** `MechModel` — `DeviceInfoBank`, `ButtonBank<32>`, `LabelBank<1>` status, `LedBank<27>` (`map_version` **4**); UI `MechScreen` (`MechanicalControlScreen`): **3** вкладки (БЛОК 1 / БЛОК 2 / ШТАНКЕТЫ), **11** карточек мотора, **5** блоков питания, нижний `GlobalStatusBar`. Подробнее — [mech_ui.md](mech_ui.md).
 
 ## См. также
 
 - [register_map.md](register_map.md) — PDU и карты
 - [display.md](display.md) — RGB/LVGL
+- [mech_ui.md](mech_ui.md) — UI example_mech
 - [hw_test_plan.md](hw_test_plan.md) — проверка на железе
 - [../README.md](../README.md) — сборка и host-тесты

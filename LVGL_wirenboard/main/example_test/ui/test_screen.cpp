@@ -21,7 +21,7 @@ void button_grid_rect(const size_t index, int32_t& x, int32_t& y, int32_t& w, in
     w = bw;
     h = bh;
     x = pad + col * (bw + pad);
-    y = ui_config::kCommBarHeight + pad + row * (bh + pad);
+    y = pad + row * (bh + pad);
 }
 
 } // namespace
@@ -36,6 +36,8 @@ TestScreen::TestScreen(panel::TestModel& model)
                Button<panel::ButtonBank<panel::kButtonCount>>{model.buttons, 5}} {}
 
 void TestScreen::build(lv_obj_t* parent) {
+    comm_.create(parent, board::kDisplayWidth, ui_config::kCommBarHeight,
+                 board::kDisplayHeight - ui_config::kCommBarHeight);
     for (size_t i = 0; i < panel::kButtonCount; ++i) {
         int32_t x = 0;
         int32_t y = 0;
@@ -52,6 +54,10 @@ void TestScreen::update() {
 
 bool TestScreen::dirty() const {
     return model_.buttons.dirty().any();
+}
+
+bool TestScreen::tick(const int64_t timeout_us) {
+    return comm_.sync_state(timeout_us);
 }
 
 } // namespace ui

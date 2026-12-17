@@ -6,7 +6,6 @@
 #include "ui/button/button_bank.h"
 #include "ui/label/label_bank.h"
 #include "ui/led/led_bank.h"
-#include "ui/palette.h"
 #include "ui/props.h"
 
 #include <cassert>
@@ -17,17 +16,25 @@
 namespace {
 
 int test_layout() {
-    static_assert(panel::ButtonBank<4>::kHoldingRegs == 136);
-    static_assert(panel::ButtonBank<4>::offset<panel::Enabled>() == 0);
-    static_assert(panel::ButtonBank<4>::offset<panel::Color>() == 4);
-    static_assert(panel::ButtonBank<4>::offset<panel::Text>() == 8);
-    static_assert(panel::ButtonBank<4>::kInputRegs == 4);
-    static_assert(panel::ButtonBank<4>::kDiscreteBits == 4);
+    static_assert(panel::kButtonCount == 32);
+    static_assert(panel::kLedCount == 27);
+    static_assert(panel::ButtonBank<32>::kHoldingRegs == 1088);
+    static_assert(panel::ButtonBank<32>::offset<panel::Enabled>() == 0);
+    static_assert(panel::ButtonBank<32>::offset<panel::Color>() == 32);
+    static_assert(panel::ButtonBank<32>::offset<panel::Text>() == 64);
+    static_assert(panel::ButtonBank<32>::kInputRegs == 32);
+    static_assert(panel::ButtonBank<32>::kDiscreteBits == 32);
 
-    static_assert(panel::LabelBank<2>::kHoldingRegs == 66);
-    static_assert(panel::LedBank<4>::kHoldingRegs == 8);
+    static_assert(panel::LedBank<27>::kHoldingRegs == 54);
     static_assert(panel::DeviceInfoBank::kInputRegs == 3);
     static_assert(panel::DeviceInfoBank::offset<panel::MapVersion>() == 0);
+    static_assert(panel::LabelBank<1>::kHoldingRegs == 33);
+
+    static_assert(panel::motor_up_btn(0) == 0);
+    static_assert(panel::motor_down_btn(0) == 1);
+    static_assert(panel::block_on_btn(0) == panel::kDirButtonCount);
+    static_assert(panel::block_off_btn(0) == panel::kDirButtonCount + 1);
+    static_assert(panel::block_power_led(0) == panel::kLimitLedCount);
     return 0;
 }
 
@@ -41,30 +48,33 @@ int test_register_all_banks() {
     assert(specs.size() == 6);
 
     bool header = false;
-    bool buttons = false;
-    bool labels = false;
+    bool buttons_h = false;
+    bool buttons_i = false;
+    bool buttons_d = false;
+    bool status_h = false;
     bool leds = false;
     for (const panel::AreaSpec& s : specs) {
         if (s.type == panel::AreaType::Input && s.start == 0 && s.count == 3) {
             header = true;
         }
-        if (s.type == panel::AreaType::Holding && s.start == 0 && s.count == 136) {
-            buttons = true;
+        if (s.type == panel::AreaType::Holding && s.start == 0 && s.count == 1088) {
+            buttons_h = true;
         }
-        if (s.type == panel::AreaType::Input && s.start == 100 && s.count == 4) {
-            buttons = true;
+        if (s.type == panel::AreaType::Input && s.start == 100 && s.count == 32) {
+            buttons_i = true;
         }
-        if (s.type == panel::AreaType::Discrete && s.start == 0 && s.count == 4) {
-            buttons = true;
+        if (s.type == panel::AreaType::Discrete && s.start == 0 && s.count == 32) {
+            buttons_d = true;
         }
-        if (s.type == panel::AreaType::Holding && s.start == 1000 && s.count == 66) {
-            labels = true;
+        if (s.type == panel::AreaType::Holding && s.start == 1089 && s.count == 33) {
+            status_h = true;
         }
-        if (s.type == panel::AreaType::Holding && s.start == 2000 && s.count == 8) {
+        if (s.type == panel::AreaType::Holding && s.start == 2000 && s.count == 54) {
             leds = true;
         }
     }
-    assert(header && buttons && labels && leds);
+    assert(header && buttons_h && buttons_i && buttons_d && status_h && leds);
+    assert(model.info.get<panel::MapVersion>(0) == panel::kMechMapVersion);
     return 0;
 }
 

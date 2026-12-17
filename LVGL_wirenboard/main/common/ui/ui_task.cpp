@@ -16,7 +16,6 @@
 namespace {
 
 static const char* TAG = "ui_task";
-static ui::CommIndicator g_comm;
 
 static bool display_try_lock(const int timeout_ms) {
     return esp_lv_adapter_lock(timeout_ms) == ESP_OK;
@@ -35,7 +34,7 @@ static void lvgl_ui_task(void* arg) {
     auto* ctx = static_cast<UiTaskCtx*>(arg);
     if (ctx == nullptr || ctx->app == nullptr || ctx->modbus == nullptr ||
         ctx->app->ctx == nullptr || ctx->app->build == nullptr || ctx->app->update == nullptr ||
-        ctx->app->dirty == nullptr) {
+        ctx->app->dirty == nullptr || ctx->app->tick == nullptr) {
         ESP_LOGE(TAG, "invalid UiApp");
         vTaskDelete(nullptr);
         return;
@@ -51,7 +50,6 @@ static void lvgl_ui_task(void* arg) {
     ctx->modbus->set_ui_task(xTaskGetCurrentTaskHandle());
 
     lv_obj_t* scr = lv_screen_active();
-    g_comm.create(scr, board::kDisplayWidth, ui_config::kCommBarHeight);
     app->build(app->ctx, scr);
     app->update(app->ctx);
 
@@ -80,7 +78,7 @@ static void lvgl_ui_task(void* arg) {
                 app->update(app->ctx);
             }
             if (comm_due) {
-                activity = g_comm.sync_state(kWbTimeoutUs) || activity;
+                activity = app->tick(app->ctx, kWbTimeoutUs) || activity;
                 last_comm_sync_us = now_us;
             }
             display_unlock();

@@ -42,6 +42,8 @@ public:
         label_apply_visual(obj_, color, text);
     }
 
+    lv_obj_t* widget() const { return obj_; }
+
 private:
     B* bank_;
     size_t index_;

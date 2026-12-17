@@ -8,10 +8,11 @@ LV_FONT_DECLARE(lv_font_panel_ui_20);
 
 namespace ui {
 
-void CommIndicator::create(lv_obj_t* parent, const int32_t width, const int32_t height) {
+void CommIndicator::create(lv_obj_t* parent, const int32_t width, const int32_t height,
+                            const int32_t y) {
     bar_ = lv_obj_create(parent);
     lv_obj_set_size(bar_, width, height);
-    lv_obj_set_pos(bar_, 0, 0);
+    lv_obj_set_pos(bar_, 0, y);
     lv_obj_set_style_radius(bar_, 0, 0);
     lv_obj_set_style_border_width(bar_, 0, 0);
     lv_obj_set_style_pad_all(bar_, 4, 0);

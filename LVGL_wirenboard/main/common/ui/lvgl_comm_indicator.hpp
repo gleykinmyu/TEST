@@ -6,7 +6,7 @@ namespace ui {
 
 class CommIndicator {
 public:
-    void create(lv_obj_t* parent, int32_t width, int32_t height);
+    void create(lv_obj_t* parent, int32_t width, int32_t height, int32_t y = 0);
     /// @return true if comm bar visuals changed (caller may force full refresh).
     bool sync_state(int64_t timeout_us);
 

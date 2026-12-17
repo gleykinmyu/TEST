@@ -25,12 +25,14 @@ add_library(panel_core
     ${PANEL_COMMON_DIR}/mb/wb_master_activity.cpp
     ${PANEL_TEST_EXAMPLE_DIR}/mb/test_model.cpp
     ${PANEL_MECH_EXAMPLE_DIR}/mb/mech_model.cpp
+    ${PANEL_MECH_EXAMPLE_DIR}/ui/command_ack_tracker.cpp
     reg_lock_stub.cpp
 )
 target_include_directories(panel_core PUBLIC ${PANEL_COMMON_DIR})
 target_include_directories(panel_core PRIVATE
     ${PANEL_TEST_EXAMPLE_DIR}/mb
     ${PANEL_MECH_EXAMPLE_DIR}/mb
+    ${PANEL_MECH_EXAMPLE_DIR}/ui
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_compile_definitions(panel_core PRIVATE
@@ -53,11 +55,13 @@ add_executable(panel_tests
     test_mech_regs.cpp
     test_register_access.cpp
     test_esp_mb_callbacks.cpp
+    test_command_ack.cpp
 )
 target_link_libraries(panel_tests PRIVATE panel_core panel_esp_cb Threads::Threads)
 target_include_directories(panel_tests PRIVATE
     ${PANEL_TEST_EXAMPLE_DIR}/mb
     ${PANEL_MECH_EXAMPLE_DIR}/mb
+    ${PANEL_MECH_EXAMPLE_DIR}/ui
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_compile_definitions(panel_tests PRIVATE

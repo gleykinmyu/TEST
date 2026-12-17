@@ -11,6 +11,7 @@ extern int run_bank_new_tests();
 extern int run_mech_regs_tests();
 extern int run_register_access_tests();
 extern int run_esp_mb_callbacks_tests();
+extern int run_command_ack_tests();
 
 #define RUN(suite)                                                                                 \
     do {                                                                                           \
@@ -33,6 +34,7 @@ int main() {
     RUN(run_mech_regs_tests);
     RUN(run_register_access_tests);
     RUN(run_esp_mb_callbacks_tests);
+    RUN(run_command_ack_tests);
     if (failures != 0) {
         std::fprintf(stderr, "%d test suite(s) failed\n", failures);
         return EXIT_FAILURE;

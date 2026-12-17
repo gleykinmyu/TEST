@@ -20,6 +20,8 @@ class Led {
 public:
     Led(B& bank, size_t index) : bank_(&bank), index_(index) {}
 
+    lv_obj_t* widget() const { return obj_; }
+
     void create(lv_obj_t* parent, int32_t x, int32_t y, int32_t size) {
         led_create_widget(parent, x, y, size, &obj_);
     }
